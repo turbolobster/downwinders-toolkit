@@ -9,11 +9,15 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB = ROOT / "data" / "downwinders.db"
+# Committed, read-only starting corpus. The working database (DEFAULT_DB) is gitignored and
+# created from it on first run, so `git pull` never conflicts with local research.
+SEED_DB = ROOT / "data" / "seed.db"
 DEFAULT_SOURCES_JSON = ROOT / "sources.json"
 
 
@@ -43,6 +47,8 @@ def get_db_path(path: str | Path | None = None) -> Path:
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     db_path = get_db_path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    if db_path == DEFAULT_DB and not db_path.exists() and SEED_DB.exists():
+        shutil.copyfile(SEED_DB, db_path)
     conn = sqlite3.connect(str(db_path), timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -199,6 +205,8 @@ CREATE TABLE IF NOT EXISTS leads (
     id TEXT PRIMARY KEY,
     person_key TEXT,
     contact TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    relationship TEXT NOT NULL DEFAULT '',
     place_period TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL DEFAULT '',
     phone TEXT NOT NULL DEFAULT '',
@@ -242,8 +250,20 @@ CREATE TABLE IF NOT EXISTS jobs (
 """
 
 
+# Columns added after the first release. CREATE TABLE IF NOT EXISTS doesn't add them to
+# an existing database, so add any that are missing.
+_ADDED_COLUMNS = {
+    "leads": [("subject", "TEXT NOT NULL DEFAULT ''"), ("relationship", "TEXT NOT NULL DEFAULT ''")],
+}
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_SQL)
+    for table, columns in _ADDED_COLUMNS.items():
+        existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for col, decl in columns:
+            if col not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
     conn.execute("DROP TABLE IF EXISTS obituaries_fts")
 
 
@@ -454,9 +474,10 @@ def _obit_conditions(ob: dict) -> list[dict]:
     conds = []
     for cm in json.loads(ob["cancer_mentions_json"] or "[]"):
         for term in cm.get("terms", []):
-            conds.append(
-                {"term": term.title(), "direct": bool(cm.get("direct", True)), "quote": cm.get("sentence", ""), "source": "obituary"}
-            )
+            conds.append({
+                "term": term.title(), "direct": bool(cm.get("direct", True)), "about": cm.get("about", "self"),
+                "quote": cm.get("sentence", ""), "source": "obituary",
+            })
     return conds
 
 
@@ -490,7 +511,11 @@ def _build_clues(
     for c in direct[:3]:
         clues.append({"kind": "cancer", "label": f"{c['term']} ({c.get('source') or 'obituary'})"})
     if not direct and conditions:
-        clues.append({"kind": "note", "label": f"{conditions[0]['term']} (mention)"})
+        relative = next((c for c in conditions if c.get("about") == "relative"), None)
+        if relative:
+            clues.append({"kind": "relative", "label": f"Relative: {relative['term'].lower()}"})
+        else:
+            clues.append({"kind": "note", "label": f"{conditions[0]['term']} (mention)"})
     if has_timeline and has_obituary:
         clues.append({"kind": "match", "label": "Directory + Obituary match"})
         score += 45
@@ -753,7 +778,7 @@ def get_person(conn: sqlite3.Connection, person_key: str) -> dict | None:
 # ---------------------------------------------------------------- Leads & Evidence
 
 
-def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: str = "Ready", notes: str = "") -> dict:
+def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: str = "Unreviewed", notes: str = "") -> dict:
     person = get_person(conn, person_key)
     if not person:
         raise ValueError(f"Person not found: {person_key}")
@@ -773,10 +798,18 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
     if person["survivors"]:
         note_parts.append("Survivors:\n" + "\n".join(person["survivors"]))
     if person["conditions"]:
-        note_parts.append("Conditions:\n" + "\n".join(f"- {c['term']}: {c.get('quote', '')}" for c in person["conditions"]))
+        prefix = {"relative": "Relative's ", "donation": "Memorial gift only: "}
+        note_parts.append("Conditions:\n" + "\n".join(
+            f"- {prefix.get(c.get('about', 'self'), '')}{c['term']}: {c.get('quote', '')}" for c in person["conditions"]
+        ))
 
+    # The lead is about `display_name`, but a deceased person can't be contacted. Until a
+    # specific survivor is identified (`leads update --contact`), address the family.
+    deceased = bool(person.get("obituary") or person.get("death_year"))
     lead = create_lead(
-        conn, contact=display_name, place_period=place_period, source=sources,
+        conn, contact=f"Family of {display_name}" if deceased else display_name,
+        subject=display_name, relationship="Family" if deceased else "Self",
+        place_period=place_period, source=sources,
         strength_basis=basis, stage=stage, notes="\n\n".join(note_parts), person_key=person_key,
     )
     now = utc_now()
@@ -794,11 +827,8 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
         )
     if person.get("obituary"):
         ob = person["obituary"]
-        excerpt = (
-            person["conditions"][0]["quote"]
-            if person["conditions"] and person["conditions"][0].get("quote")
-            else (person["survivors"][0] if person["survivors"] else ob["full_text"][:300])
-        )
+        own = next((c for c in person["conditions"] if c.get("direct", True) and c.get("quote")), None)
+        excerpt = own["quote"] if own else (person["survivors"][0] if person["survivors"] else ob["full_text"][:300])
         conn.execute(
             "INSERT OR IGNORE INTO evidence (lead_id, document_key, source_title, page, url, excerpt, note, created_at) "
             "VALUES (?, ?, ?, NULL, ?, ?, 'Obituary record', ?)",
@@ -811,6 +841,8 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
 def create_lead(
     conn: sqlite3.Connection,
     contact: str,
+    subject: str = "",
+    relationship: str = "",
     place_period: str = "",
     email: str = "",
     phone: str = "",
@@ -823,9 +855,10 @@ def create_lead(
     lead_id = str(uuid.uuid4())[:12]
     now = utc_now()
     conn.execute(
-        "INSERT INTO leads (id, person_key, contact, place_period, email, phone, source, strength_basis, stage, notes, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (lead_id, person_key, contact.strip(), place_period, email, phone, source, strength_basis, stage, notes, now, now),
+        "INSERT INTO leads (id, person_key, contact, subject, relationship, place_period, email, phone, source, "
+        "strength_basis, stage, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (lead_id, person_key, contact.strip(), (subject or contact).strip(), relationship.strip() or "Self",
+         place_period, email, phone, source, strength_basis, stage, notes, now, now),
     )
     conn.commit()
     return get_lead(conn, lead_id)  # type: ignore[return-value]
@@ -852,7 +885,7 @@ def attach_evidence(
 
 
 def update_lead(conn: sqlite3.Connection, lead_id: str, fields: dict) -> dict | None:
-    allowed = {"contact", "place_period", "email", "phone", "source", "strength_basis", "stage", "notes",
+    allowed = {"contact", "subject", "relationship", "place_period", "email", "phone", "source", "strength_basis", "stage", "notes",
                "ghl_contact_id", "ghl_note_id", "ghl_pushed_at", "ghl_error"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -879,8 +912,8 @@ def list_leads(conn: sqlite3.Connection, stage: str | None = None, query: str | 
         params.append(stage)
     if query and query.strip():
         q = f"%{query.strip()}%"
-        conds.append("(contact LIKE ? OR place_period LIKE ? OR source LIKE ? OR notes LIKE ?)")
-        params.extend([q, q, q, q])
+        conds.append("(contact LIKE ? OR subject LIKE ? OR place_period LIKE ? OR source LIKE ? OR notes LIKE ?)")
+        params.extend([q, q, q, q, q])
     where = ("WHERE " + " AND ".join(conds)) if conds else ""
     leads = [dict(r) for r in conn.execute(f"SELECT * FROM leads {where} ORDER BY updated_at DESC", params).fetchall()]
     if not leads:

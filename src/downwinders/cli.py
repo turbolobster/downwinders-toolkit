@@ -104,14 +104,17 @@ def _cmd_leads(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     if args.leads_cmd == "list":
         _dump(db.list_leads(conn, stage=args.stage, query=args.query))
     elif args.leads_cmd == "from-person":
-        lead = db.create_lead_from_person(conn, args.person_key, stage=args.stage, notes=args.notes)
-        _dump(ghl.push_lead(conn, lead["id"]) if args.push else lead)
+        lead = db.create_lead_from_person(conn, args.person_key, notes=args.notes)
+        _dump(lead)
     elif args.leads_cmd == "create":
-        _dump(db.create_lead(conn, contact=args.contact, place_period=args.place_period, email=args.email, phone=args.phone, source=args.source, strength_basis=args.strength, stage=args.stage, notes=args.notes))
+        _dump(db.create_lead(conn, contact=args.contact, subject=args.subject, relationship=args.relationship, place_period=args.place_period, email=args.email, phone=args.phone, source=args.source, strength_basis=args.strength, notes=args.notes))
     elif args.leads_cmd == "attach":
         _dump(db.attach_evidence(conn, args.lead_id, excerpt=args.excerpt, note=args.note, document_key=args.doc_key, url=args.url))
     elif args.leads_cmd == "update":
-        fields = {k: v for k, v in {"stage": args.stage, "email": args.email, "phone": args.phone, "notes": args.notes}.items() if v is not None}
+        fields = {k: v for k, v in {
+            "contact": args.contact, "relationship": args.relationship, "stage": args.stage,
+            "email": args.email, "phone": args.phone, "notes": args.notes,
+        }.items() if v is not None}
         _dump(db.update_lead(conn, args.lead_id, fields))
 
 
@@ -218,12 +221,10 @@ def _build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--query", "-q", default="")
     pfp = ls.add_parser("from-person")
     pfp.add_argument("person_key")
-    pfp.add_argument("--stage", default="Ready")
     pfp.add_argument("--notes", default="")
-    pfp.add_argument("--push", action="store_true")
     pc = ls.add_parser("create")
     pc.add_argument("--contact", required=True)
-    for opt, d in (("--place-period", ""), ("--email", ""), ("--phone", ""), ("--source", ""), ("--strength", ""), ("--stage", "Ready"), ("--notes", "")):
+    for opt, d in (("--subject", ""), ("--relationship", ""), ("--place-period", ""), ("--email", ""), ("--phone", ""), ("--source", ""), ("--strength", ""), ("--notes", "")):
         pc.add_argument(opt, default=d)
     pa = ls.add_parser("attach")
     pa.add_argument("lead_id")
@@ -232,7 +233,7 @@ def _build_parser() -> argparse.ArgumentParser:
         pa.add_argument(opt, default="")
     pu = ls.add_parser("update")
     pu.add_argument("lead_id")
-    for opt in ("--stage", "--email", "--phone", "--notes"):
+    for opt in ("--contact", "--relationship", "--stage", "--email", "--phone", "--notes"):
         pu.add_argument(opt, default=None)
 
     p_ghl = sub.add_parser("ghl", help="GoHighLevel test and push")
@@ -259,7 +260,17 @@ def _build_parser() -> argparse.ArgumentParser:
     pmt.add_argument("--strength", default="strong", choices=["all", "strong", "moderate", "weak"])
     pmt.add_argument("--state", default="all")
     pmt.add_argument("--limit", type=int, default=30)
+    _accept_json_anywhere(parser)
     return parser
+
+
+def _accept_json_anywhere(parser: argparse.ArgumentParser) -> None:
+    """Let `--json` follow any subcommand (`stats --json`), not only precede it."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for child in action.choices.values():
+                child.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output structured JSON")
+                _accept_json_anywhere(child)
 
 
 def main(argv: list[str] | None = None) -> None:

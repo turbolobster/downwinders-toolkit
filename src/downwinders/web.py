@@ -8,10 +8,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
-import threading
 import urllib.parse
 
-from . import db, extractor, ghl, obituaries, scraper
+from . import db, ghl, obituaries
 
 UI_HTML = Path(__file__).resolve().parent / "ui.html"
 
@@ -24,17 +23,7 @@ def _auth_credentials(password_override: str | None = None) -> tuple[str, str] |
     return (env.get("DASHBOARD_USERNAME", "admin").strip() or "admin"), password
 
 
-def _spawn_db_job(db_path: Path | None, fn) -> None:
-    def runner():
-        conn = db.connect(db_path)
-        try:
-            fn(conn)
-        except Exception:
-            pass
-        finally:
-            conn.close()
-
-    threading.Thread(target=runner, daemon=True).start()
+REVIEW_DECISIONS = {"approve": "Ready", "reject": "Archived", "reset": "Unreviewed"}
 
 
 def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
@@ -134,103 +123,26 @@ def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
                 conn.close()
 
         def do_POST(self) -> None:
+            # The dashboard is read-only except for the human review step. Everything
+            # else (scraping, ingesting, conditions, creating and pushing leads) is done
+            # by Grok Bot through the CLI so there is one auditable path for changes.
             if not self._check_auth():
                 return
             path = urllib.parse.urlparse(self.path).path
+            if not (path.startswith("/api/leads/") and path.endswith("/review")):
+                return self._send_json({"error": "Not found"}, 404)
             conn = db.connect(db_path)
             try:
-                body = self._read_json()
-
-                if path == "/api/sources/add":
-                    key, title = (body.get("key") or "").strip(), (body.get("title") or "").strip()
-                    if not key or not title:
-                        return self._send_json({"error": "key and title are required"}, 400)
-                    spec = {k: body.get(k, d) for k, d in (("kind", "pdf_url"), ("publisher", ""), ("place", ""), ("state", ""), ("years", ""), ("url", ""), ("item_id", ""), ("directory_style", "space"), ("ocr", "never"))}
-                    spec.update({"key": key, "title": title, "is_directory": bool(body.get("is_directory"))})
-                    db.upsert_source(conn, {**spec, "coverage": " · ".join(x for x in (spec["years"], f"{spec['place']}, {spec['state']}".strip(", ")) if x), "status": "catalog", "spec": spec})
-                    conn.commit()
-                    self._send_json({"ok": True, "key": key})
-
-                elif path == "/api/scrape":
-                    sk = (body.get("source_key") or "").strip()
-                    if not sk:
-                        return self._send_json({"error": "source_key required"}, 400)
-                    auto_extract = bool(body.get("extract", True))
-
-                    def job(c):
-                        scraper.scrape_source(c, sk)
-                        row = c.execute("SELECT is_directory FROM sources WHERE key = ?", (sk,)).fetchone()
-                        if auto_extract and row and row["is_directory"]:
-                            extractor.run_extract(c, [sk])
-
-                    _spawn_db_job(db_path, job)
-                    self._send_json({"ok": True, "started": sk})
-
-                elif path == "/api/extract":
-                    sk = (body.get("source_key") or "").strip() or None
-                    _spawn_db_job(db_path, lambda c: extractor.run_extract(c, [sk] if sk else None))
-                    self._send_json({"ok": True, "started": sk or "all"})
-
-                elif path == "/api/obits/scrape":
-                    target = (body.get("target") or "").strip()
-                    if not target:
-                        return self._send_json({"error": "target required"}, 400)
-                    _spawn_db_job(db_path, lambda c: obituaries.scrape(
-                        c, target, source_name=body.get("source_name", ""), crawl=bool(body.get("crawl", True)),
-                        max_items=min(100, max(1, int(body.get("max", 20)))),
-                        default_place=body.get("place", ""), default_state=body.get("state", ""),
-                    ))
-                    self._send_json({"ok": True, "started": target})
-
-                elif path == "/api/obits/ingest":
-                    text = (body.get("text") or "").strip()
-                    if not text:
-                        return self._send_json({"error": "text is required"}, 400)
-                    saved = obituaries.save_obituary(
-                        conn, name=(body.get("name") or "").strip(), full_text=text, url=(body.get("url") or "").strip(),
-                        source_name=(body.get("source_name") or "Pasted in Dashboard").strip(),
-                        default_place=(body.get("place") or "").strip(), default_state=(body.get("state") or "").strip(),
-                    )
-                    self._send_json({"ok": True, "item": saved})
-
-                elif path == "/api/obits/rematch":
-                    self._send_json(obituaries.rematch_all(conn))
-
-                elif path == "/api/person/condition":
-                    pkey, term = (body.get("person_key") or "").strip(), (body.get("term") or "").strip()
-                    if not pkey or not term:
-                        return self._send_json({"error": "person_key and term required"}, 400)
-                    self._send_json({"ok": True, "person": db.add_person_condition(conn, pkey, term, body.get("quote", ""), body.get("source", "manual"))})
-
-                elif path == "/api/leads/from-person":
-                    lead = db.create_lead_from_person(conn, (body.get("person_key") or "").strip(), stage=(body.get("stage") or "Ready").strip(), notes=body.get("notes", ""))
-                    if body.get("push_ghl"):
-                        res = ghl.push_lead(conn, lead["id"])
-                        return self._send_json({"ok": True, "lead": res["lead"], "pushed": True})
-                    self._send_json({"ok": True, "lead": lead})
-
-                elif path == "/api/leads/create":
-                    contact = (body.get("contact") or "").strip()
-                    if not contact:
-                        return self._send_json({"error": "contact required"}, 400)
-                    lead = db.create_lead(conn, contact=contact, **{k: body.get(k, "") for k in ("place_period", "email", "phone", "source", "strength_basis", "notes")}, stage=body.get("stage", "Unreviewed"))
-                    self._send_json({"ok": True, "lead": lead})
-
-                elif path.startswith("/api/leads/") and path.endswith("/update"):
-                    lead = db.update_lead(conn, path[len("/api/leads/"):-len("/update")], body)
-                    self._send_json({"ok": True, "lead": lead} if lead else {"error": "Not found"}, 200 if lead else 404)
-
-                elif path == "/api/ghl/test":
-                    self._send_json(ghl.test_connection())
-                elif path == "/api/ghl/push":
-                    lid = (body.get("lead_id") or "").strip()
-                    if not lid:
-                        return self._send_json({"error": "lead_id required"}, 400)
-                    self._send_json(ghl.push_lead(conn, lid))
-                elif path == "/api/ghl/push-ready":
-                    self._send_json(ghl.push_ready_leads(conn))
-                else:
-                    self._send_json({"error": "Not found"}, 404)
+                stage = REVIEW_DECISIONS.get((self._read_json().get("decision") or "").strip())
+                if not stage:
+                    return self._send_json({"error": f"decision must be one of: {', '.join(REVIEW_DECISIONS)}"}, 400)
+                lead_id = path[len("/api/leads/"):-len("/review")]
+                lead = db.get_lead(conn, lead_id)
+                if not lead:
+                    return self._send_json({"error": "Not found"}, 404)
+                if lead["stage"] == "Sent to GHL":
+                    return self._send_json({"error": "This lead is already in GoHighLevel. Change it there."}, 409)
+                self._send_json({"ok": True, "lead": db.update_lead(conn, lead_id, {"stage": stage})})
             except Exception as exc:
                 self._send_json({"error": str(exc)}, 500)
             finally:

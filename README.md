@@ -1,10 +1,14 @@
 # Downwinders Research Toolkit
 
-Self-contained local toolkit for researching historical RECA downwinder records, building cited residence timelines, browsing progress in a local web dashboard, and pushing leads into GoHighLevel.
+Self-contained local toolkit for researching historical RECA downwinder records, building cited residence timelines, reviewing leads in a local web dashboard, and pushing approved leads into GoHighLevel.
 
-Built for **Grok Bot** (or any terminal agent) + a lightweight **browser dashboard** sharing a single pre-loaded SQLite database (`data/downwinders.db`) — no cloud database, no hosting bills, no logins required.
+Built for **Grok Bot** (or any terminal agent) + a lightweight **browser dashboard** sharing a single local SQLite database (`data/downwinders.db`), created on first run from the bundled `data/seed.db`. There's no cloud database, no hosting bills, no logins required.
 
-## What's already loaded in `data/downwinders.db`
+## Your data and updates
+
+`data/seed.db` is the starting corpus and is committed to the repo. On first run it's copied to `data/downwinders.db`, which holds all your own work (new scrapes, reviewed leads). That file is gitignored, so `git pull` brings in code updates without touching your research. Back it up if the machine might be wiped. Delete it to start over from the seed.
+
+## What's in the seed database
 
 - **10 historical sources imported** (9 more ready to scrape in `sources.json`)
 - **998 indexed pages** across Arizona and Utah (Flagstaff, Ash Fork, Winkelman, Heber City, St. George / Dixie Junior College 1954–1955, BYU Provo, NAU)
@@ -73,14 +77,16 @@ uv run downwinders people --clue cancer
 uv run downwinders people --clue matched
 uv run downwinders obits match-targets --strength strong --limit 25
 
-# Create leads with all attached citations (directory + obituary + cancer) & push to GHL
-uv run downwinders leads from-person AZ:nackard:fred --stage Ready
-uv run downwinders leads from-person OBIT:844e5aae4387c612 --push
+# Propose leads with all attached citations (they start Unreviewed), then push the ones approved in the dashboard
+uv run downwinders leads from-person AZ:nackard:fred
+uv run downwinders leads from-person OBIT:844e5aae4387c612
 uv run downwinders ghl push-ready
 ```
 
 ## Using with Grok Bot
 
-Point Grok Bot at [`SKILL.md`](SKILL.md) in this repo. It contains the exact commands, workflow, and data conventions so Grok Bot can scrape new sources, link people, and push cited leads into GoHighLevel while you monitor progress in the browser UI.
+Point Grok Bot at [`SKILL.md`](SKILL.md) in this repo. It contains the exact commands, workflow, and data conventions so Grok Bot can scrape new sources, link people, and propose cited leads.
+
+The dashboard is read-only except for one step: **Leads → To review**, where you approve or reject each proposed lead. Grok Bot sends approved leads to GoHighLevel with `ghl push-ready`. Leads that haven't been approved can't be pushed. Anything else, such as scraping a source, adding an obituary or noting a condition, you ask Grok Bot to do.
 
 See [`SOURCES.md`](SOURCES.md) for the full list of ready-to-scrape directories and next-step archive targets across AZ, UT, ID, NM, and NV.

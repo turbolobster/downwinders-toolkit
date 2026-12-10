@@ -2,7 +2,34 @@
 
 Use this toolkit to discover, scrape, index, search, and link historical records (1945–1962) into residence timelines and push cited leads into GoHighLevel.
 
-All commands share one local SQLite database (`data/downwinders.db`), so every change you make appears live in the browser dashboard (`uv run downwinders serve`). Always pass `--json` when you want structured output to parse.
+All commands share one local SQLite database (`data/downwinders.db`, created from `data/seed.db` on first run; never edit or commit `seed.db`), so every change you make appears live in the browser dashboard (`uv run downwinders serve`). Always pass `--json` when you want structured output to parse.
+
+## Who does what
+
+- **You (Grok Bot)** do all the work: scrape and ingest sources, scrape obituaries, attach conditions, and propose leads. Every change goes through the CLI below.
+- **Jaxon** reviews in the dashboard. It is read-only except for **Approve / Reject** on leads. He doesn't scrape or edit records there.
+- **GoHighLevel** only receives leads Jaxon approved. Proposed leads start as `Unreviewed`. Jaxon's **Approve** sets them to `Ready`. `ghl push-ready` sends every `Ready` lead. The CLI refuses to push a lead that hasn't been approved.
+
+Rules:
+- Push to GHL **only** with `uv run downwinders ghl push-ready` (or `ghl push <lead_id>` to re-sync a lead already sent). Never call the GoHighLevel API directly, even though the token is in `.env`.
+- Don't set a lead to `Ready` yourself. Only do it when Jaxon explicitly tells you to approve that specific lead in chat.
+- Check each cancer clue before proposing a lead. The extractor labels a family member's illness as `Relative: <cancer>` ("his wife's battle with leukemia") and doesn't count it as cancer, but it uses simple rules and can miss. Read the quote, and say in `--notes` when a clue is about someone else.
+- A lead's **contact** is who Jaxon reaches out to, and its **subject** is who the claim is about. For someone who has died, `from-person` sets the contact to "Family of <name>". Once you can identify a specific survivor from the obituary, name them so Jaxon has someone to reach:
+  `uv run downwinders leads update <lead_id> --contact "Jared Wright" --relationship Son --json`
+
+## Weekly routine
+
+Run this when Jaxon asks for an update, or once a week:
+
+```bash
+uv run downwinders obits scrape spilsbury-stgeorge-sitemap --max 50 --json
+uv run downwinders obits scrape stgeorge-news-obits --max 50 --json
+uv run downwinders people --clue cancer --json        # review new clues
+uv run downwinders leads from-person <person_key> --notes "<why this person>" --json   # propose good ones
+uv run downwinders ghl push-ready --json              # send anything Jaxon approved
+```
+
+Then tell Jaxon how many leads are waiting under **Leads → To review**, and what was sent to GHL.
 
 ## Core Workflow
 
@@ -85,22 +112,22 @@ uv run downwinders obits match-targets --strength strong --limit 30 --json
 uv run downwinders obits rematch --json
 ```
 
-### 6. Create leads & push to GoHighLevel
+### 6. Propose leads for Jaxon's review, then push approved ones
 ```bash
-# Turn any person (1950s timeline, obituary, or matched both) into a lead with ALL citations attached
-uv run downwinders leads from-person AZ:nackard:fred --stage Ready --json
-uv run downwinders leads from-person OBIT:844e5aae4387c612 --push --json
+# Propose a person (1950s timeline, obituary, or both) as a lead with all citations attached. It starts as Unreviewed.
+uv run downwinders leads from-person AZ:nackard:fred --notes "Strong 1951–62 Flagstaff timeline" --json
+uv run downwinders leads from-person OBIT:844e5aae4387c612 --json
 
-# Or create and immediately push to GoHighLevel in one step
-uv run downwinders leads from-person AZ:nackard:fred --push --json
+# See what is waiting on Jaxon, and what he approved
+uv run downwinders leads list --stage Unreviewed --json
+uv run downwinders leads list --stage Ready --json
 
 # Create a custom lead (e.g. from a yearbook, newspaper, or obituary survivor link)
 uv run downwinders leads create \
   --contact "Doyle Hancock" \
   --place-period "St. George, UT · 1953–1954" \
   --source "The Dixie Yearbook 1954" \
-  --strength "Weak — 1 yearbook listing; corroborate with 1955 edition or directory" \
-  --stage Ready --json
+  --strength "Weak — 1 yearbook listing; corroborate with 1955 edition or directory" --json
 
 # Attach additional source passages to an existing lead
 uv run downwinders leads attach <lead_id> \
@@ -108,10 +135,11 @@ uv run downwinders leads attach <lead_id> \
   --excerpt "DOYLE HANCOCK, St. George, Utah" \
   --note "Listed as Senior in 1954 Dixie Junior College yearbook"
 
-# Verify GHL credentials (.env) and push leads
+# Verify GHL credentials (.env), then push every lead Jaxon approved
 uv run downwinders ghl test --json
-uv run downwinders ghl push <lead_id> --json
 uv run downwinders ghl push-ready --json
+# Re-sync one lead that is already in GHL (unapproved leads are refused)
+uv run downwinders ghl push <lead_id> --json
 ```
 
 ## Strength Ratings

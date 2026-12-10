@@ -71,7 +71,8 @@ def test_connection() -> dict:
 def build_note(lead: dict) -> str:
     lines = [
         "Downwinders Research Lead", "",
-        f"Name: {lead['contact']}",
+        f"Contact: {lead['contact']}" + (f" ({lead['relationship']})" if lead.get("relationship") and lead["relationship"] != "Self" else ""),
+        *([f"Claim concerns: {lead['subject']}"] if lead.get("subject") and lead["subject"] != lead["contact"] else []),
         f"Place & period: {lead['place_period'] or '(not set)'}",
         f"Clues & strength: {lead['strength_basis'] or '(not set)'}",
     ]
@@ -96,10 +97,14 @@ def build_note(lead: dict) -> str:
 
 def _contact_payload(lead: dict, cfg: dict, is_update: bool) -> dict:
     full = lead["contact"].strip() or "Historical Research Lead"
-    parts = full.split()
-    payload: dict = {"name": full, "firstName": parts[0], "source": cfg["source"]}
-    if len(parts) > 1:
-        payload["lastName"] = " ".join(parts[1:])
+    if full.startswith("Family of "):
+        # Placeholder until a specific survivor is named; keep it readable in GHL's contact list.
+        payload: dict = {"name": full, "firstName": "Family of", "lastName": full[len("Family of "):], "source": cfg["source"]}
+    else:
+        parts = full.split()
+        payload = {"name": full, "firstName": parts[0], "source": cfg["source"]}
+        if len(parts) > 1:
+            payload["lastName"] = " ".join(parts[1:])
     if not is_update:
         payload["locationId"] = cfg["location_id"]
         payload["tags"] = [cfg["tag"]]
@@ -119,6 +124,11 @@ def _contact_payload(lead: dict, cfg: dict, is_update: bool) -> dict:
     return payload
 
 
+# Leads reach GHL only after a human approves them in the dashboard (stage "Ready").
+# "Sent to GHL" stays pushable so an already-approved lead can be re-synced.
+PUSHABLE_STAGES = ("Ready", "Sent to GHL")
+
+
 def push_lead(conn: sqlite3.Connection, lead_id: str) -> dict:
     cfg = get_config()
     if not cfg["configured"]:
@@ -126,6 +136,8 @@ def push_lead(conn: sqlite3.Connection, lead_id: str) -> dict:
     lead = db.get_lead(conn, lead_id)
     if not lead:
         raise ValueError(f"Lead not found: {lead_id}")
+    if lead["stage"] not in PUSHABLE_STAGES:
+        raise ValueError(f"Lead {lead_id} is '{lead['stage']}'. Only leads approved in the dashboard (stage 'Ready') can be pushed.")
 
     try:
         contact_id = lead.get("ghl_contact_id")

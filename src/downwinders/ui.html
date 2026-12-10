@@ -4,207 +4,352 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Downwinders Research Toolkit</title>
+<meta name="color-scheme" content="light" />
 <style>
   :root {
-    --bg: #f7f6f2;
-    --surface: #ffffff;
-    --surface-2: #f1efe9;
-    --border: #e3dfd5;
-    --text: #1b1a17;
-    --muted: #656056;
-    --accent: #1d4ed8;
-    --accent-soft: #eff6ff;
-    --strong: #15803d;
-    --strong-bg: #dcfce7;
-    --moderate: #a16207;
-    --moderate-bg: #fef9c3;
-    --weak: #9a3412;
-    --weak-bg: #ffedd5;
-    --context: #52525b;
-    --context-bg: #f4f4f5;
-    --danger: #b91c1c;
-    --danger-bg: #fee2e2;
-    --radius: 10px;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    color-scheme: light;
+    --bg: #f4f0e6;
+    --surface: #fffdf8;
+    --surface-2: #f0eadd;
+    --surface-3: #e9e1d0;
+    --border: #e2d9c5;
+    --border-strong: #cdbfa3;
+    --text: #231f18;
+    --muted: #6f6759;
+    --faint: #9a9080;
+    --ink: #2b2620;
+    --ink-hover: #423b31;
+    --on-ink: #fbf8f1;
+    --accent: #a8481f;
+    --accent-hover: #8e3b17;
+    --accent-soft: #f5e3d6;
+    --on-accent: #ffffff;
+    --focus: #d98b5f;
+    --strong: #3b6a4c;
+    --strong-bg: #e0ebe0;
+    --moderate: #8d6410;
+    --moderate-bg: #f4e8cb;
+    --weak: #a0441d;
+    --weak-bg: #f5e0d4;
+    --context: #6b6458;
+    --context-bg: #ebe5d8;
+    --info: #3a5a78;
+    --info-bg: #e0e7ee;
+    --danger: #a3302a;
+    --danger-bg: #f6dcd7;
+    --bar-strong: #4f8462;
+    --bar-moderate: #c99a2e;
+    --bar-weak: #c8683a;
+    --bar-context: #bfb4a0;
+    --mark: #f3dd8a;
+    --code-bg: #24201a;
+    --code-text: #efe8da;
+    --header-bg: rgba(250, 247, 240, 0.86);
+    --shadow-sm: 0 1px 2px rgba(60, 45, 20, 0.05);
+    --shadow: 0 1px 2px rgba(60, 45, 20, 0.04), 0 6px 20px -8px rgba(60, 45, 20, 0.12);
+    --shadow-lg: 0 24px 60px -12px rgba(30, 20, 5, 0.35);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Source Serif Pro", Georgia, serif;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
     font-family: var(--sans);
+    font-size: 14px;
     background: var(--bg);
     color: var(--text);
-    line-height: 1.45;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
+  ::selection { background: var(--accent-soft); }
+
+  /* ---------- Header */
   header {
     position: sticky; top: 0; z-index: 20;
-    background: rgba(255,255,255,0.92);
-    backdrop-filter: blur(8px);
+    background: var(--header-bg);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
     border-bottom: 1px solid var(--border);
   }
   .header-inner {
-    max-width: 1280px; margin: 0 auto; padding: 0 20px;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    min-height: 58px; flex-wrap: wrap;
+    max-width: 1280px; margin: 0 auto; padding: 0 24px;
+    display: flex; align-items: center; gap: 28px; min-height: 64px;
   }
-  .brand {
-    display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px;
-  }
-  .brand-dot {
-    width: 10px; height: 10px; border-radius: 99px; background: var(--strong);
-    box-shadow: 0 0 0 3px var(--strong-bg);
-  }
-  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
+  .brand-mark { width: 30px; height: 30px; color: var(--accent); flex-shrink: 0; }
+  .brand-title { font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.1; }
+  .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; margin-top: 2px; }
+  nav { display: flex; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
   nav button {
-    border: 0; background: transparent; color: var(--muted);
-    font: inherit; font-weight: 500; font-size: 14px;
-    padding: 8px 13px; border-radius: 8px; cursor: pointer;
-    transition: background .12s, color .12s;
+    position: relative; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-weight: 550; font-size: 14px; white-space: nowrap;
+    padding: 0 12px; cursor: pointer; transition: color .15s;
   }
-  nav button:hover { background: var(--surface-2); color: var(--text); }
-  nav button.active { background: var(--text); color: #fff; }
+  nav button::after {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px;
+    border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform .2s ease;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--text); }
+  nav button.active::after { transform: scaleX(1); }
   .ghl-pill {
-    font-size: 12px; padding: 4px 10px; border-radius: 99px; font-weight: 600;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    margin-left: auto; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; padding: 5px 11px; border-radius: 99px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
   }
-  .ghl-pill.ok { background: var(--strong-bg); color: var(--strong); border-color: #bbf7d0; }
+  .ghl-pill::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--faint); }
+  .ghl-pill.ok { color: var(--strong); border-color: color-mix(in srgb, var(--strong) 30%, transparent); background: var(--strong-bg); }
+  .ghl-pill.ok::before { background: var(--strong); box-shadow: 0 0 0 3px color-mix(in srgb, var(--strong) 20%, transparent); }
 
-  main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 64px; }
+  /* ---------- Layout */
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 80px; }
   .tab { display: none; }
-  .tab.active { display: block; }
+  .tab.active { display: block; animation: fade-in .25s ease; }
+  @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .tab.active { animation: none; } * { transition: none !important; } }
 
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .page-head h1 { font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -.02em; margin: 0; line-height: 1.15; }
+  .page-head p { margin: 6px 0 0; color: var(--muted); max-width: 640px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+  .grid-2 > *, .grid-4 > * { min-width: 0; }
   .card {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 18px;
+    border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow);
   }
-  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
-  .kpi-value { font-size: 30px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; }
-  .kpi-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .card.flush { padding: 0; overflow: hidden; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .card-head h2 { margin: 0; }
 
-  h2 { font-size: 17px; margin: 0 0 12px; }
-  h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi { position: relative; overflow: hidden; }
+  .kpi-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 650; }
+  .kpi-value { font-family: var(--serif); font-size: 40px; font-weight: 600; margin-top: 8px; letter-spacing: -.02em; line-height: 1; }
+  .kpi-value .of { font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--faint); letter-spacing: 0; }
+  .kpi-sub { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .kpi.feature { background: linear-gradient(160deg, var(--surface) 30%, color-mix(in srgb, var(--strong-bg) 80%, var(--surface))); }
+  .kpi.feature .kpi-value { color: var(--strong); }
+  .kpi.warm { background: linear-gradient(160deg, var(--surface) 30%, color-mix(in srgb, var(--accent-soft) 80%, var(--surface))); }
+
+  h2 { font-family: var(--serif); font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 12px; }
+  h3 { font-size: 11.5px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 650; }
 
   .bar {
-    display: flex; height: 12px; border-radius: 99px; overflow: hidden;
-    background: var(--surface-2); margin: 12px 0;
+    display: flex; height: 14px; border-radius: 99px; overflow: hidden; gap: 2px;
+    background: var(--surface-2); margin: 6px 0 16px;
   }
   .bar > div { height: 100%; }
+  .bar > div:first-child { border-radius: 99px 0 0 99px; }
+  .bar > div:last-child { border-radius: 0 99px 99px 0; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .legend-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+  .legend-item .lbl { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .legend-item .lbl i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+  .legend-item .num { font-family: var(--serif); font-size: 22px; font-weight: 600; }
 
-  .toolbar {
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
-  }
+  /* ---------- Controls */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
   input[type="text"], input[type="url"], select, textarea {
-    font: inherit; font-size: 14px; padding: 8px 11px;
-    border: 1px solid var(--border); border-radius: 8px;
+    font: inherit; font-size: 14px; padding: 9px 12px; min-height: 38px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
     background: var(--surface); color: var(--text);
+    transition: border-color .15s, box-shadow .15s;
   }
-  input[type="text"]:focus, select:focus, textarea:focus {
-    outline: 2px solid #93c5fd; border-color: var(--accent);
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8170' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
   }
-  .search-input { flex: 1; min-width: 240px; }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+  }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; vertical-align: -3px; margin: 0 6px 0 0; }
+  label.small { display: inline-flex; align-items: center; color: var(--muted); cursor: pointer; }
+  .search-input { flex: 1; min-width: 220px; }
+  .search-wrap { position: relative; flex: 1; min-width: 220px; display: flex; }
+  .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--faint); pointer-events: none; }
+  .search-wrap input { flex: 1; padding-left: 36px; min-width: 0; }
 
   .btn {
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-    font: inherit; font-size: 13px; font-weight: 600;
-    padding: 7px 12px; border-radius: 8px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+    font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+    padding: 8px 14px; min-height: 36px; border-radius: var(--radius-sm); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    box-shadow: var(--shadow-sm); text-decoration: none;
+    transition: background .15s, border-color .15s, transform .05s;
   }
-  .btn:hover { background: var(--surface-2); }
-  .btn.primary { background: var(--text); color: #fff; border-color: var(--text); }
-  .btn.primary:hover { background: #33312b; }
-  .btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .btn.accent:hover { background: #1e40af; }
-  .btn.sm { padding: 5px 9px; font-size: 12px; }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn:hover { background: var(--surface-2); text-decoration: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .btn.primary:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+  .btn.accent { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn.accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+  .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+  .btn.sm { padding: 5px 10px; min-height: 30px; font-size: 12.5px; border-radius: 8px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 4px; flex-wrap: wrap; padding: 3px; border-radius: 11px; background: var(--surface-2); }
   .pill {
-    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-    font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 99px; cursor: pointer;
+    border: 0; background: transparent; color: var(--muted); font: inherit;
+    font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    transition: background .15s, color .15s;
   }
-  .pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+  .pill:hover { color: var(--text); }
+  .pill.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--border); }
 
   .badge {
-    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .03em; padding: 2px 8px; border-radius: 99px;
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650;
+    padding: 2px 9px; border-radius: 99px; line-height: 1.6; white-space: nowrap;
   }
-  .badge.strong { background: var(--strong-bg); color: var(--strong); }
-  .badge.moderate { background: var(--moderate-bg); color: var(--moderate); }
+  .badge.strong, .badge.imported { background: var(--strong-bg); color: var(--strong); }
+  .badge.moderate, .badge.running { background: var(--moderate-bg); color: var(--moderate); }
   .badge.weak { background: var(--weak-bg); color: var(--weak); }
   .badge.context { background: var(--context-bg); color: var(--context); }
-  .badge.imported { background: var(--strong-bg); color: var(--strong); }
-  .badge.catalog { background: var(--accent-soft); color: var(--accent); }
-  .badge.running { background: var(--moderate-bg); color: var(--moderate); }
+  .badge.catalog { background: var(--info-bg); color: var(--info); }
   .badge.error { background: var(--danger-bg); color: var(--danger); }
+  a.badge:hover { text-decoration: none; filter: brightness(0.97); }
+  .badge.running::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: currentColor; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
 
+  /* ---------- Tables */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
   th {
-    font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
-    font-weight: 600; background: var(--surface-2); user-select: none;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+    font-weight: 650; background: var(--surface-2); user-select: none; white-space: nowrap;
+    padding-top: 10px; padding-bottom: 10px;
   }
+  .card:not(.flush) table th:first-child { border-top-left-radius: 8px; }
+  .card:not(.flush) table th:last-child { border-top-right-radius: 8px; }
   th.sortable { cursor: pointer; }
   th.sortable:hover { color: var(--text); }
-  tr.data-row { cursor: pointer; transition: background .08s; }
-  tr.data-row:hover { background: #faf9f5; }
-  tr.detail-row td { background: #fbfaf7; padding: 16px 20px; }
+  th.sortable::after { content: "↕"; margin-left: 6px; opacity: .35; font-size: 10px; }
+  th.sortable.sorted-asc::after { content: "↑"; opacity: 1; color: var(--accent); }
+  th.sortable.sorted-desc::after { content: "↓"; opacity: 1; color: var(--accent); }
+  td.num, th.num { text-align: right; }
+  tr.data-row { cursor: pointer; transition: background .12s; }
+  tr.data-row:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+  tr.data-row.open { background: var(--surface-2); }
+  tr.data-row.open td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  tr.detail-row td { background: color-mix(in srgb, var(--surface-2) 50%, var(--bg)); padding: 20px 24px 24px; }
+  .person-name { font-weight: 650; }
 
-  .timeline-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .timeline-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
   .timeline-item {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: 8px; padding: 10px 12px;
+    border-radius: var(--radius-sm); padding: 12px 14px;
   }
+  .timeline-item.danger { border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger-bg) 55%, var(--surface)); }
+  .timeline-item.info { border-color: color-mix(in srgb, var(--info) 28%, transparent); background: color-mix(in srgb, var(--info-bg) 55%, var(--surface)); }
+  .lead-card { padding: 16px 18px; }
+  .evidence { margin-top: 6px; padding: 4px 0 4px 12px; border-left: 2px solid var(--border-strong); }
+  .text-box { white-space: pre-wrap; max-height: 260px; overflow: auto; background: var(--surface); padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+  details summary { cursor: pointer; }
   .mono { font-family: var(--mono); font-size: 12.5px; }
-  .code-box {
-    background: #1b1a17; color: #f3f2ee; font-family: var(--mono); font-size: 12.5px;
-    padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap;
-  }
   .muted { color: var(--muted); }
   .small { font-size: 12.5px; }
   .mt-1 { margin-top: 8px; }
   .mt-2 { margin-top: 16px; }
-  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .divider { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  mark { background: #fef08a; padding: 0 2px; border-radius: 3px; }
+  mark { background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty strong { display: block; color: var(--text); font-family: var(--serif); font-size: 17px; margin-bottom: 4px; font-weight: 600; }
+  .skeleton { height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
 
+  .result { padding: 16px 20px; }
+  .result + .result { margin-top: 10px; }
+  .result .snippet { margin-top: 10px; color: var(--text); line-height: 1.6; }
+
+  /* ---------- Modal & toast */
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50;
+    position: fixed; inset: 0; background: rgba(20, 15, 8, 0.5); z-index: 50;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
     display: none; align-items: center; justify-content: center; padding: 20px;
   }
-  .modal-backdrop.open { display: flex; }
+  .modal-backdrop.open { display: flex; animation: fade-in .18s ease; }
   .modal {
-    background: var(--surface); border-radius: 12px; max-width: 860px; width: 100%;
-    max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; max-width: 880px; width: 100%;
+    max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-lg);
   }
-  .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-  .modal-body { padding: 18px; overflow-y: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .modal-head strong { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+  .modal-body { padding: 20px; overflow-y: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; background: var(--bg); }
 
   .toast {
-    position: fixed; bottom: 20px; right: 20px; z-index: 60;
-    background: var(--text); color: #fff; padding: 10px 16px; border-radius: 8px;
-    font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-    display: none;
+    position: fixed; bottom: 24px; left: 50%; z-index: 60; max-width: calc(100vw - 32px);
+    background: var(--ink); color: var(--on-ink); padding: 11px 18px; border-radius: 11px;
+    font-size: 13.5px; font-weight: 550; box-shadow: var(--shadow-lg);
+    opacity: 0; transform: translate(-50%, 12px); pointer-events: none; transition: opacity .2s, transform .2s;
   }
-  .toast.show { display: block; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Responsive */
+  @media (max-width: 900px) {
+    .header-inner { flex-wrap: wrap; gap: 0 16px; padding: 10px 16px 0; min-height: 0; }
+    .brand { padding-bottom: 6px; }
+    nav { order: 3; flex-basis: 100%; margin: 0 -4px; }
+    nav button { padding: 12px 10px; }
+    nav button::after { left: 10px; right: 10px; }
+    .ghl-pill { margin-bottom: 6px; }
+    main { padding: 20px 16px 64px; }
+    .card { padding: 18px; }
+    .page-head h1 { font-size: 25px; }
+    .kpi-value { font-size: 34px; }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    th, td { padding: 10px 12px; }
+    .table-wrap > table { min-width: 680px; }
+    #state-coverage > table { min-width: 0; }
+  }
+  @media (max-width: 520px) {
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    .kpi { padding: 16px; }
+    .kpi-value { font-size: 28px; }
+    .brand-sub { display: none; }
+    .search-input, .search-wrap { min-width: 100%; }
+    .toolbar > select { flex: 1; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="header-inner">
     <div class="brand">
-      <span class="brand-dot"></span>
-      Downwinders Research Toolkit
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="currentColor" opacity=".12"/>
+        <circle cx="16" cy="13" r="4.5" fill="currentColor"/>
+        <path d="M4 21.5c3.2-1.6 5.6-1.6 8 0s5 1.6 8 0 5.6-1.6 8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M6.5 25.5c2.6-1.2 4.4-1.2 6.4 0s4 1.2 6.4 0 4.4-1.2 6.4 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>
+      </svg>
+      <div>
+        <div class="brand-title">Downwinders</div>
+        <div class="brand-sub">Research Toolkit</div>
+      </div>
     </div>
-    <nav id="nav">
+    <nav id="nav" aria-label="Sections">
       <button data-tab="overview" class="active">Overview</button>
       <button data-tab="people">People</button>
-      <button data-tab="sources">Sources &amp; Catalog</button>
+      <button data-tab="sources">Sources</button>
       <button data-tab="search">Archive Search</button>
-      <button data-tab="leads">Leads &amp; GHL</button>
+      <button data-tab="leads">Leads</button>
     </nav>
     <div id="ghl-pill" class="ghl-pill">GHL: Checking…</div>
   </div>
@@ -213,215 +358,183 @@
 <main>
   <!-- OVERVIEW -->
   <section id="tab-overview" class="tab active">
-    <div class="grid-4" id="kpi-grid"></div>
+    <div class="page-head">
+      <div>
+        <h1>Research overview</h1>
+        <p>Historical directories, yearbooks, and obituaries cross-referenced to find people who lived downwind during 1951–1962 testing.</p>
+      </div>
+      <button class="btn primary" onclick="switchTab('people')">Browse people →</button>
+    </div>
+
+    <div class="grid-4" id="kpi-grid">
+      <div class="card kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton mt-2" style="height:34px;width:40%"></div></div>
+      <div class="card kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton mt-2" style="height:34px;width:40%"></div></div>
+      <div class="card kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton mt-2" style="height:34px;width:40%"></div></div>
+      <div class="card kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton mt-2" style="height:34px;width:40%"></div></div>
+    </div>
 
     <div class="grid-2 mt-2">
       <div class="card">
-        <h2>Coverage by State</h2>
-        <div id="state-coverage"></div>
+        <h2>Coverage by state</h2>
+        <div id="state-coverage" class="table-wrap"></div>
       </div>
 
       <div class="card">
-        <div class="flex-between">
-          <h2>People Strength Breakdown</h2>
-          <button class="btn sm" onclick="switchTab('people')">Browse People →</button>
-        </div>
+        <h2>Timeline strength</h2>
         <div id="strength-breakdown"></div>
-        <div class="mt-2">
-          <h3>Grok Bot Quick Commands</h3>
-          <div class="code-box">uv run downwinders stats
-uv run downwinders people --clue cancer --json
-uv run downwinders people --clue strong --limit 25 --json
-uv run downwinders obits scrape spilsbury-stgeorge-sitemap --max 25
-uv run downwinders leads from-person AZ:nackard:fred --push</div>
-        </div>
       </div>
     </div>
 
     <div class="card mt-2">
-      <div class="flex-between">
-        <h2>Recent Jobs &amp; Activity</h2>
+      <div class="card-head">
+        <h2>Recent activity</h2>
         <button class="btn sm" onclick="loadOverview()">Refresh</button>
       </div>
-      <div id="jobs-list" class="mt-1"></div>
+      <div id="jobs-list" class="table-wrap"></div>
     </div>
   </section>
 
   <!-- PEOPLE (Unified: 1950s Timelines + Obituaries + Conditions) -->
   <section id="tab-people" class="tab">
+    <div class="page-head">
+      <div>
+        <h1>People</h1>
+        <p>Everyone found in the archive, with 1950s residence timelines, obituaries, and cancer clues merged into one record. Click a row to open the dossier.</p>
+      </div>
+    </div>
+
     <div class="card">
       <div class="toolbar">
-        <input id="p-search" type="text" class="search-input" placeholder="Search name, place, street, condition (e.g. lymphoma), or survivor…" />
-        <select id="p-state"><option value="all">All states</option></select>
-        <select id="p-place"><option value="all">All places</option></select>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="p-search" type="text" placeholder="Search name, place, street, condition, or survivor…" />
+        </div>
+        <select id="p-state" aria-label="State"><option value="all">All states</option></select>
+        <select id="p-place" aria-label="Place"><option value="all">All places</option></select>
         <button class="btn primary" onclick="loadPeople(0)">Search</button>
-        <button class="btn" onclick="togglePasteObit()">+ Paste Obituary</button>
       </div>
       <div class="flex-between">
         <div class="pills" id="clue-pills">
           <button class="pill active" data-clue="all">All</button>
-          <button class="pill" data-clue="cancer">Cancer / Condition</button>
+          <button class="pill" data-clue="cancer">Cancer / condition</button>
           <button class="pill" data-clue="strong">Strong 1951–62</button>
-          <button class="pill" data-clue="obituary">Has Obituary</button>
-          <button class="pill" data-clue="matched">Directory + Obituary</button>
+          <button class="pill" data-clue="obituary">Has obituary</button>
+          <button class="pill" data-clue="matched">Directory + obituary</button>
         </div>
         <div id="p-count" class="small muted"></div>
       </div>
 
-      <div id="paste-obit-box" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-        <div class="toolbar">
-          <input id="po-name" type="text" placeholder="Person name (e.g. Mary (Smith) Jones)" />
-          <input id="po-url" type="url" class="search-input" placeholder="Obituary URL (optional)" />
-          <input id="po-state" type="text" placeholder="State (UT/AZ)" style="width:110px;" />
-        </div>
-        <textarea id="po-text" rows="4" style="width:100%;" placeholder="Paste obituary text here — auto-extracts cancer mentions, dates, places, survivors, and links to existing 1950s people…"></textarea>
-        <div style="margin-top:8px; text-align:right;">
-          <button class="btn primary" onclick="submitPasteObit()">Analyze &amp; Attach to People</button>
-        </div>
-      </div>
     </div>
 
-    <div class="card mt-2" style="padding:0; overflow:hidden;">
-      <table>
-        <thead>
-          <tr>
-            <th class="sortable" data-sort="name">Name</th>
-            <th class="sortable" data-sort="place">Places</th>
-            <th class="sortable" data-sort="years">Years</th>
-            <th class="sortable" data-sort="sources">Sources</th>
-            <th class="sortable" data-sort="clues">Clues</th>
-            <th class="sortable" data-sort="status">Status</th>
-          </tr>
-        </thead>
-        <tbody id="people-tbody"></tbody>
-      </table>
+    <div class="card flush mt-2">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="name">Name</th>
+              <th class="sortable" data-sort="place">Places</th>
+              <th class="sortable" data-sort="years">Years</th>
+              <th class="sortable" data-sort="sources">Sources</th>
+              <th class="sortable" data-sort="clues">Clues</th>
+              <th class="sortable" data-sort="status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="people-tbody"></tbody>
+        </table>
+      </div>
     </div>
-    <div class="flex-between mt-1" id="p-pager"></div>
+    <div class="flex-between mt-2" id="p-pager"></div>
   </section>
 
   <!-- SOURCES -->
   <section id="tab-sources" class="tab">
-    <div class="flex-between">
+    <div class="page-head">
       <div>
-        <h2 style="margin:0;">Archive Sources &amp; Scrape Queue</h2>
-        <div class="small muted">Imported sources are searchable now. Click <b>Scrape &amp; Index</b> on any ready source or let Grok Bot run it.</div>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="triggerExtract()">Rebuild All People Timelines</button>
-        <button class="btn primary" onclick="toggleAddSource()">+ Add Source</button>
+        <h1>Sources</h1>
+        <p>Directories, yearbooks, and newspapers in the archive. Imported sources are searchable; the rest are queued to scrape.</p>
       </div>
     </div>
 
-    <div id="add-source-card" class="card mt-2" style="display:none;">
-      <h2>Add Custom Source to Catalog</h2>
-      <div class="toolbar">
-        <input id="as-key" type="text" placeholder="Unique key (e.g. loc-tucson-1955)" />
-        <input id="as-title" type="text" class="search-input" placeholder="Title (e.g. Tucson Directory 1955)" />
-        <select id="as-kind">
-          <option value="pdf_url">Direct PDF URL</option>
-          <option value="loc_telephone">Library of Congress Item ID</option>
-          <option value="internet_archive">Internet Archive Item ID</option>
-        </select>
+    <div class="card flush">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Location &amp; years</th>
+              <th>Coverage</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="sources-tbody"></tbody>
+        </table>
       </div>
-      <div class="toolbar">
-        <input id="as-url" type="text" class="search-input" placeholder="PDF URL (or leave blank for LoC/IA)" />
-        <input id="as-item-id" type="text" placeholder="LoC / IA Item ID (optional)" />
-        <input id="as-place" type="text" placeholder="Town / City" />
-        <input id="as-state" type="text" placeholder="State (e.g. UT)" style="width:90px;" />
-        <input id="as-years" type="text" placeholder="Years (e.g. 1954)" style="width:120px;" />
-      </div>
-      <div class="flex-between">
-        <label class="small"><input id="as-dir" type="checkbox" /> Parse as residential directory (extract people timelines)</label>
-        <button class="btn primary" onclick="submitAddSource()">Save to Catalog</button>
-      </div>
-    </div>
-
-    <div class="card mt-2" style="padding:0; overflow:hidden;">
-      <table>
-        <thead>
-          <tr>
-            <th>Source</th>
-            <th>Location &amp; Years</th>
-            <th>Coverage</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="sources-tbody"></tbody>
-      </table>
     </div>
 
     <div class="card mt-2">
-      <div class="flex-between">
-        <div>
-          <h2 style="margin:0;">Regional Obituary Feeds &amp; Scraper</h2>
-          <div class="small muted">Scraped obituaries automatically enrich matching people (or create new people with cancer/survivor clues) in the <b>People</b> tab.</div>
-        </div>
-        <button class="btn sm" onclick="rematchObits()">Re-match Obituaries to Archive</button>
-      </div>
-      <div class="toolbar mt-2">
-        <input id="ob-url" type="url" class="search-input" placeholder="Paste any obituary URL, funeral home sitemap.xml, RSS feed, or obituary listing page…" />
-        <label class="small"><input id="ob-crawl" type="checkbox" checked /> Crawl links</label>
-        <input id="ob-max" type="text" value="20" style="width:64px;" title="Max obituaries" />
-        <button class="btn primary" onclick="scrapeObitUrl()">Scrape Obituaries</button>
-      </div>
-      <div id="ob-presets" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"></div>
+      <h2 style="margin-bottom:4px;">Regional obituary feeds</h2>
+      <div class="small muted">Funeral home and newspaper feeds that are checked for new obituaries. New obituaries enrich matching people, or add new people with cancer and survivor clues.</div>
+      <div id="ob-presets" class="table-wrap mt-2"></div>
     </div>
   </section>
 
   <!-- ARCHIVE SEARCH -->
   <section id="tab-search" class="tab">
-    <div class="card">
-      <div class="toolbar">
-        <input id="s-query" type="text" class="search-input" placeholder="Full-text search across all indexed pages (names, streets, towns, employers)…" />
-        <select id="s-source"><option value="">All sources</option></select>
-        <button class="btn primary" onclick="runArchiveSearch()">Search Archive</button>
+    <div class="page-head">
+      <div>
+        <h1>Archive search</h1>
+        <p>Full-text search across every indexed page: names, streets, towns, employers. Open any result to read the page or jump to the original PDF.</p>
       </div>
-      <div class="small muted">Uses SQLite FTS5 full-text search. Click any result to read the full page text or jump to the original PDF page.</div>
+    </div>
+    <div class="card">
+      <div class="toolbar" style="margin:0;">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="s-query" type="text" placeholder="e.g. Nackard, Main St, uranium mill…" />
+        </div>
+        <select id="s-source" aria-label="Source"><option value="">All sources</option></select>
+        <button class="btn primary" onclick="runArchiveSearch()">Search</button>
+      </div>
     </div>
     <div id="search-results" class="mt-2"></div>
   </section>
 
   <!-- LEADS & GHL -->
   <section id="tab-leads" class="tab">
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <h2 style="margin:0;">GoHighLevel Handoff</h2>
-          <div id="ghl-status-line" class="small muted mt-1"></div>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn" onclick="testGhl()">Test GHL Connection</button>
-          <button class="btn accent" onclick="pushAllReady()">Push All Ready to GHL</button>
-        </div>
+    <div class="page-head">
+      <div>
+        <h1>Leads</h1>
+        <p id="ghl-status-line"></p>
       </div>
     </div>
 
-    <div class="card mt-2">
-      <div class="toolbar">
-        <div class="pills" id="lead-stage-pills">
-          <button class="pill active" data-stage="all">All</button>
-          <button class="pill" data-stage="Unreviewed">Unreviewed</button>
-          <button class="pill" data-stage="Ready">Ready</button>
-          <button class="pill" data-stage="Sent to GHL">Sent to GHL</button>
-        </div>
-        <input id="l-search" type="text" class="search-input" placeholder="Filter leads…" />
-        <button class="btn" onclick="loadLeads()">Refresh</button>
+    <div class="toolbar">
+      <div class="pills" id="lead-stage-pills">
+        <button class="pill active" data-stage="Unreviewed">To review</button>
+        <button class="pill" data-stage="Ready">Approved</button>
+        <button class="pill" data-stage="Sent to GHL">Sent to GHL</button>
+        <button class="pill" data-stage="Archived">Rejected</button>
+        <button class="pill" data-stage="all">All</button>
       </div>
-      <div id="leads-list"></div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="l-search" type="text" placeholder="Filter leads…" />
+      </div>
+      <button class="btn" onclick="loadLeads()">Refresh</button>
     </div>
+    <div id="leads-list"></div>
   </section>
 </main>
 
 <div id="page-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-head">
       <div>
         <strong id="modal-title">Page</strong>
         <div id="modal-sub" class="small muted"></div>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <a id="modal-pdf-link" class="btn sm" target="_blank" rel="noopener">Open Original PDF ↗</a>
+      <div class="actions">
+        <a id="modal-pdf-link" class="btn sm" target="_blank" rel="noopener">Original PDF ↗</a>
         <button class="btn sm" onclick="closeModal()">Close</button>
       </div>
     </div>
@@ -429,13 +542,13 @@ uv run downwinders leads from-person AZ:nackard:fred --push</div>
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 const state = {
   tab: "overview",
   people: { clue: "all", sort: "clues", order: "desc", offset: 0, limit: 100, expanded: null },
-  leadStage: "all",
+  leadStage: "Unreviewed",
   stats: null,
 };
 
@@ -458,8 +571,13 @@ async function api(url, opts) {
   return data;
 }
 
+const TABS = ["overview", "people", "sources", "search", "leads"];
 function switchTab(tab) {
+  if (!TABS.includes(tab)) tab = "overview";
   state.tab = tab;
+  if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  window.scrollTo({ top: 0 });
+  closeModal();
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
   if (tab === "overview") loadOverview();
@@ -469,32 +587,76 @@ function switchTab(tab) {
 }
 
 document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+window.addEventListener("hashchange", () => { if (location.hash.slice(1) !== state.tab) switchTab(location.hash.slice(1)); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+const STAGES = {
+  "Unreviewed": ["To review", "context"],
+  "Ready": ["Approved", "moderate"],
+  "Sent to GHL": ["Sent to GHL", "imported"],
+  "Archived": ["Rejected", "weak"],
+};
+function stageBadge(stage) {
+  const [label, cls] = STAGES[stage] || [stage, "context"];
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
+}
+
+const reviewCallbacks = {};
+function reviewButtons(leadId, stage, after) {
+  if (stage === "Sent to GHL") return "";
+  reviewCallbacks[leadId] = after;
+  const id = esc(leadId);
+  if (stage === "Unreviewed") return `
+    <button class="btn sm" onclick="event.stopPropagation(); reviewLead('${id}', 'reject')">Reject</button>
+    <button class="btn sm primary" onclick="event.stopPropagation(); reviewLead('${id}', 'approve')">Approve</button>`;
+  return `<button class="btn sm ghost" onclick="event.stopPropagation(); reviewLead('${id}', 'reset')">Undo</button>`;
+}
+async function reviewLead(leadId, decision) {
+  try {
+    const { lead } = await api(`/api/leads/${encodeURIComponent(leadId)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    });
+    toast({ approve: `Approved ${lead.contact}`, reject: `Rejected ${lead.contact}`, reset: `${lead.contact} is back in review` }[decision]);
+    reviewCallbacks[leadId]?.();
+  } catch (err) { toast("Error: " + err.message); }
+}
+
+const JOB_LABELS = { "obits-scrape": "Obituary check", "scrape": "Source download", "ingest": "File import", "extract": "Timeline rebuild" };
+
+const STRENGTHS = [["strong", "Strong"], ["moderate", "Moderate"], ["weak", "Weak"], ["context", "Context"]];
 
 // ---------------- OVERVIEW
 async function loadOverview() {
   const s = await api("/api/stats");
   state.stats = s;
   const ghlPill = document.getElementById("ghl-pill");
-  ghlPill.textContent = s.ghl.configured ? `GHL: Configured` : "GHL: Add .env keys";
+  ghlPill.textContent = s.ghl.configured ? "GHL connected" : "GHL not connected";
   ghlPill.classList.toggle("ok", s.ghl.configured);
 
   document.getElementById("kpi-grid").innerHTML = `
-    <div class="card">
-      <div class="kpi-label">Sources Imported</div>
-      <div class="kpi-value">${s.sources_imported} <span class="muted" style="font-size:16px;font-weight:500;">/ ${s.sources_imported + s.sources_catalog}</span></div>
+    <div class="card kpi">
+      <div class="kpi-label">Sources imported</div>
+      <div class="kpi-value">${s.sources_imported}<span class="of"> / ${s.sources_imported + s.sources_catalog}</span></div>
       <div class="kpi-sub">${s.sources_catalog} more ready in catalog</div>
     </div>
-    <div class="card">
-      <div class="kpi-label">Pages Indexed</div>
+    <div class="card kpi">
+      <div class="kpi-label">Pages indexed</div>
       <div class="kpi-value">${s.pages.toLocaleString()}</div>
       <div class="kpi-sub">${s.listings.toLocaleString()} parsed directory listings</div>
     </div>
-    <div class="card">
-      <div class="kpi-label">Strong People Timelines</div>
-      <div class="kpi-value" style="color:var(--strong);">${s.strengths.strong.toLocaleString()}</div>
-      <div class="kpi-sub">${s.people.toLocaleString()} total people linked</div>
+    <div class="card kpi feature">
+      <div class="kpi-label">Strong 1951–62 timelines</div>
+      <div class="kpi-value">${s.strengths.strong.toLocaleString()}</div>
+      <div class="kpi-sub">of ${s.people.toLocaleString()} people linked</div>
     </div>
-    <div class="card">
+    <div class="card kpi warm">
       <div class="kpi-label">Obituaries</div>
       <div class="kpi-value">${(s.obituaries?.total || 0).toLocaleString()}</div>
       <div class="kpi-sub">${s.obituaries?.cancer || 0} cancer · ${s.obituaries?.matched || 0} archive matches · ${s.leads} leads</div>
@@ -516,15 +678,15 @@ async function loadOverview() {
 
   document.getElementById("state-coverage").innerHTML = `
     <table>
-      <thead><tr><th>State</th><th>Sources</th><th>Pages</th><th>People</th><th>Strong</th></tr></thead>
+      <thead><tr><th>State</th><th class="num">Sources</th><th class="num">Pages</th><th class="num">People</th><th class="num">Strong</th></tr></thead>
       <tbody>
         ${s.by_state.map(r => `
           <tr>
             <td><strong>${esc(r.state)}</strong></td>
-            <td>${r.imported_sources} / ${r.sources}</td>
-            <td>${(r.pages || 0).toLocaleString()}</td>
-            <td>${(r.people || 0).toLocaleString()}</td>
-            <td><span class="badge strong">${(r.strong_people || 0).toLocaleString()}</span></td>
+            <td class="num">${r.imported_sources} <span class="muted">/ ${r.sources}</span></td>
+            <td class="num">${(r.pages || 0).toLocaleString()}</td>
+            <td class="num">${(r.people || 0).toLocaleString()}</td>
+            <td class="num">${r.strong_people ? `<span class="badge strong">${r.strong_people.toLocaleString()}</span>` : `<span class="muted">—</span>`}</td>
           </tr>
         `).join("")}
       </tbody>
@@ -534,37 +696,35 @@ async function loadOverview() {
   const tot = Math.max(1, s.people);
   const pct = n => ((n / tot) * 100).toFixed(1);
   document.getElementById("strength-breakdown").innerHTML = `
-    <div class="bar">
-      <div style="width:${pct(s.strengths.strong)}%;background:#16a34a" title="Strong"></div>
-      <div style="width:${pct(s.strengths.moderate)}%;background:#eab308" title="Moderate"></div>
-      <div style="width:${pct(s.strengths.weak)}%;background:#f97316" title="Weak"></div>
-      <div style="width:${pct(s.strengths.context)}%;background:#a1a1aa" title="Context"></div>
+    <div class="bar" role="img" aria-label="Timeline strength distribution">
+      ${STRENGTHS.map(([k, label]) => `<div style="width:${pct(s.strengths[k])}%;background:var(--bar-${k})" title="${label}: ${s.strengths[k].toLocaleString()}"></div>`).join("")}
     </div>
-    <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
-      <span><span class="badge strong">Strong</span> ${s.strengths.strong.toLocaleString()}</span>
-      <span><span class="badge moderate">Moderate</span> ${s.strengths.moderate.toLocaleString()}</span>
-      <span><span class="badge weak">Weak</span> ${s.strengths.weak.toLocaleString()}</span>
-      <span><span class="badge context">Context</span> ${s.strengths.context.toLocaleString()}</span>
+    <div class="legend">
+      ${STRENGTHS.map(([k, label]) => `
+        <div class="legend-item">
+          <span class="lbl"><i style="background:var(--bar-${k})"></i>${label}</span>
+          <span class="num">${s.strengths[k].toLocaleString()}</span>
+        </div>`).join("")}
     </div>
   `;
 
   const jobs = s.jobs || [];
   document.getElementById("jobs-list").innerHTML = jobs.length ? `
     <table>
-      <thead><tr><th>Job</th><th>Target</th><th>Status</th><th>Summary</th><th>Started</th></tr></thead>
+      <thead><tr><th>Activity</th><th>Source</th><th>Status</th><th>Summary</th><th>Started</th></tr></thead>
       <tbody>
         ${jobs.map(j => `
           <tr>
-            <td class="mono">${esc(j.kind)}</td>
-            <td class="mono">${esc(j.target)}</td>
+            <td style="white-space:nowrap;">${esc(JOB_LABELS[j.kind] || j.kind)}</td>
+            <td>${esc(j.target)}</td>
             <td><span class="badge ${j.status === "done" ? "imported" : j.status}">${esc(j.status)}</span></td>
             <td class="small">${esc(j.message)}</td>
-            <td class="small muted">${esc(j.started_at)}</td>
+            <td class="small muted" style="white-space:nowrap;" title="${esc(j.started_at)}">${esc(fmtTime(j.started_at))}</td>
           </tr>
         `).join("")}
       </tbody>
     </table>
-  ` : `<div class="small muted">No background jobs run yet. Scrape any catalog source or run a CLI command and activity appears here.</div>`;
+  ` : `<div class="empty"><strong>No activity yet</strong>Scrapes and imports appear here as they run.</div>`;
 
   if (jobs.some(j => j.status === "running")) {
     setTimeout(() => { if (state.tab === "overview" || state.tab === "sources") loadOverview(); }, 3000);
@@ -587,13 +747,9 @@ document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("clic
   loadPeople(0);
 }));
 
-function togglePasteObit() {
-  const el = document.getElementById("paste-obit-box");
-  el.style.display = el.style.display === "none" ? "block" : "none";
-}
 
 function clueBadge(c) {
-  const map = { cancer: "error", match: "strong", timeline: "strong", death: "catalog", survivors: "moderate", note: "context" };
+  const map = { cancer: "error", relative: "weak", match: "strong", timeline: "strong", death: "catalog", survivors: "moderate", note: "context" };
   return `<span class="badge ${map[c.kind] || "context"}" style="margin:2px 4px 2px 0;">${esc(c.label)}</span>`;
 }
 
@@ -629,27 +785,31 @@ async function loadPeople(offset = 0) {
     limit: String(state.people.limit),
     offset: String(offset),
   });
+  document.querySelectorAll("th.sortable").forEach(th => {
+    th.classList.toggle("sorted-asc", th.dataset.sort === state.people.sort && state.people.order === "asc");
+    th.classList.toggle("sorted-desc", th.dataset.sort === state.people.sort && state.people.order === "desc");
+  });
   const res = await api(`/api/people?${params}`);
-  document.getElementById("p-count").textContent = `Showing ${res.items.length} of ${res.total.toLocaleString()} people`;
+  document.getElementById("p-count").textContent = res.total
+    ? `${(offset + 1).toLocaleString()}–${(offset + res.items.length).toLocaleString()} of ${res.total.toLocaleString()} people`
+    : "";
   const tbody = document.getElementById("people-tbody");
   if (!res.items.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">No matching people.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty"><strong>No matching people</strong>Try a broader search or a different filter.</div></td></tr>`;
   } else {
     tbody.innerHTML = res.items.map(p => {
       const places = (p.places || []).slice(0, 2).join(", ") + (p.state ? `, ${p.state}` : "");
       const sub = (p.addresses || []).slice(0, 2).join(" · ");
       const cluesHtml = (p.clues || []).slice(0, 3).map(clueBadge).join("") || `<span class="badge context">${esc(p.strength)}</span>`;
-      const statusHtml = p.lead_stage
-        ? `<span class="badge imported">${esc(p.lead_stage)}</span>`
-        : `<span class="small muted">Unworked</span>`;
+      const statusHtml = p.lead_stage ? stageBadge(p.lead_stage) : `<span class="small muted">Not a lead</span>`;
       return `
         <tr class="data-row" data-key="${esc(p.person_key)}" onclick="togglePerson('${esc(p.person_key)}')">
           <td>
-            <strong>${esc(p.name)}</strong>
+            <span class="person-name">${esc(p.name)}</span>
             ${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}
           </td>
           <td class="small">${esc(places || "—")}</td>
-          <td class="mono small">${esc(formatYears(p))}</td>
+          <td class="mono small" style="white-space:nowrap;">${esc(formatYears(p)).replace(" · ", "<br>")}</td>
           <td>${formatSourcesCell(p)}</td>
           <td>${cluesHtml}</td>
           <td>${statusHtml}</td>
@@ -671,14 +831,16 @@ async function loadPeople(offset = 0) {
   `;
 }
 
-async function togglePerson(pkey) {
+async function togglePerson(pkey, refresh = false) {
   const row = document.getElementById("detail-" + pkey);
   if (!row) return;
-  const open = row.style.display !== "none";
+  const open = row.style.display !== "none" && !refresh;
   document.querySelectorAll("tr.detail-row").forEach(r => r.style.display = "none");
+  document.querySelectorAll("tr.data-row.open").forEach(r => r.classList.remove("open"));
   if (open) return;
   row.style.display = "table-row";
-  row.firstElementChild.innerHTML = `<div class="small muted">Loading dossier…</div>`;
+  row.previousElementSibling?.classList.add("open");
+  row.firstElementChild.innerHTML = `<div class="skeleton" style="width:40%"></div><div class="skeleton mt-1" style="width:70%"></div>`;
   const p = await api(`/api/person/${encodeURIComponent(pkey)}`);
 
   const srcHtml = (p.sources || []).map(s =>
@@ -688,22 +850,22 @@ async function togglePerson(pkey) {
   ).join("");
 
   const condsHtml = (p.conditions || []).length ? `
-    <div class="timeline-item mt-1" style="border-color:#fecaca;background:#fef2f2;">
-      <strong>Conditions &amp; Cancer Clues</strong>
-      ${p.conditions.map(c => `<div class="small mt-1"><span class="badge ${c.direct ? "error" : "context"}">${esc(c.term)} · ${esc(c.source || "record")}</span> ${esc(c.quote || "")}</div>`).join("")}
+    <div class="timeline-item danger mt-2">
+      <strong>Conditions &amp; cancer clues</strong>
+      ${p.conditions.map(c => `<div class="small mt-1"><span class="badge ${c.direct ? "error" : c.about === "relative" ? "weak" : "context"}">${c.about === "relative" ? "Relative: " : c.about === "donation" ? "Memorial gift: " : ""}${esc(c.term)} · ${esc(c.source || "record")}</span> ${esc(c.quote || "")}</div>`).join("")}
     </div>
   ` : "";
 
   const obitHtml = p.obituary ? `
-    <div class="timeline-item mt-1" style="border-color:#bfdbfe;background:#eff6ff;">
+    <div class="timeline-item info mt-2">
       <div class="flex-between">
-        <strong>Death &amp; Obituary ${p.birth_year || p.death_year ? `(${p.birth_year || "?"}–${p.death_year || "?"})` : ""}</strong>
-        ${p.obituary.url ? `<a class="btn sm" href="${esc(p.obituary.url)}" target="_blank" rel="noopener">Original Obituary ↗</a>` : ""}
+        <strong>Death &amp; obituary ${p.birth_year || p.death_year ? `(${p.birth_year || "?"}–${p.death_year || "?"})` : ""}</strong>
+        ${p.obituary.url ? `<a class="btn sm" href="${esc(p.obituary.url)}" target="_blank" rel="noopener">Original obituary ↗</a>` : ""}
       </div>
       ${(p.survivors || []).length ? `<div class="small mt-1"><strong>Survivors:</strong> ${esc(p.survivors.join(" "))}</div>` : ""}
       <details class="mt-1">
-        <summary class="small muted" style="cursor:pointer;">Read full obituary text</summary>
-        <div class="mono mt-1" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#fff;padding:10px;border:1px solid var(--border);border-radius:6px;">${esc(p.obituary.full_text)}</div>
+        <summary class="small muted">Read full obituary text</summary>
+        <div class="mono mt-1 text-box">${esc(p.obituary.full_text)}</div>
       </details>
     </div>
   ` : "";
@@ -718,8 +880,8 @@ async function togglePerson(pkey) {
               <span class="small muted"> · ${esc(l.place)}, ${esc(l.state)}</span>
               ${l.edition_date >= "1951-01" && l.edition_date <= "1962-11" ? `<span class="badge strong" style="margin-left:6px;">Covered</span>` : ""}
             </div>
-            <div class="small">
-              <button class="btn sm" onclick="event.stopPropagation(); openPage('${esc(l.document_key)}')">View Page Text</button>
+            <div class="actions">
+              <button class="btn sm" onclick="event.stopPropagation(); openPage('${esc(l.document_key)}')">Page text</button>
               ${l.page_url ? `<a class="btn sm" href="${esc(l.page_url)}" target="_blank" rel="noopener">PDF p.${l.page} ↗</a>` : ""}
             </div>
           </div>
@@ -731,20 +893,17 @@ async function togglePerson(pkey) {
   ` : "";
 
   row.firstElementChild.innerHTML = `
-    <div class="flex-between">
+    <div class="flex-between" style="align-items:flex-start;">
       <div>
-        <strong>${esc(p.name)}</strong> · <span class="small muted">${esc(p.basis)}</span>
+        <div style="font-family:var(--serif);font-size:20px;font-weight:600;">${esc(p.name)}</div>
+        <div class="small muted">${esc(p.basis)}</div>
         <div class="mt-1">${srcHtml}</div>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn sm" onclick="event.stopPropagation(); promptAddCondition('${esc(pkey)}')">+ Add Condition</button>
-        <button class="btn sm primary" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', false)">
-          ${p.lead_id ? "Lead Created" : "Create Lead"}
-        </button>
-        <button class="btn sm accent" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', true)">
-          Create &amp; Push to GHL
-        </button>
-      </div>
+      ${p.lead_id ? `
+        <div class="actions" style="justify-content:flex-end;">
+          ${stageBadge(p.lead_stage)}
+          ${reviewButtons(p.lead_id, p.lead_stage, () => togglePerson(pkey, true))}
+        </div>` : ""}
     </div>
     ${condsHtml}
     ${obitHtml}
@@ -752,87 +911,21 @@ async function togglePerson(pkey) {
   `;
 }
 
-async function promptAddCondition(pkey) {
-  const term = prompt("Condition (e.g. Thyroid cancer, Leukemia, Lymphoma):");
-  if (!term || !term.trim()) return;
-  const quote = prompt("Optional source note or quote:") || "";
-  try {
-    await api("/api/person/condition", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person_key: pkey, term: term.trim(), quote: quote.trim(), source: "manual" }),
-    });
-    toast(`Attached condition "${term.trim()}"`);
-    loadPeople(state.people.offset);
-  } catch (err) { toast("Error: " + err.message); }
-}
-
-async function createLeadFromPerson(pkey, pushGhl) {
-  try {
-    const res = await api("/api/leads/from-person", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person_key: pkey, stage: "Ready", push_ghl: pushGhl }),
-    });
-    toast(pushGhl ? `Pushed ${res.lead.contact} to GHL!` : `Lead ready: ${res.lead.contact}`);
-    loadPeople(state.people.offset);
-  } catch (err) {
-    toast("Error: " + err.message);
-  }
-}
-
-async function submitPasteObit() {
-  try {
-    const res = await api("/api/obits/ingest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: document.getElementById("po-name").value,
-        url: document.getElementById("po-url").value,
-        state: document.getElementById("po-state").value,
-        text: document.getElementById("po-text").value,
-      }),
-    });
-    toast(`Saved ${res.item.name} and linked into People`);
-    document.getElementById("po-text").value = "";
-    togglePasteObit();
-    loadPeople(0);
-  } catch (err) { toast("Error: " + err.message); }
-}
-
-async function scrapeObitUrl() {
-  const target = document.getElementById("ob-url").value.trim();
-  if (!target) return toast("Enter a URL first");
-  await api("/api/obits/scrape", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target, crawl: document.getElementById("ob-crawl").checked, max: Number(document.getElementById("ob-max").value) || 20 }),
-  });
-  toast("Started scraping obituaries in background — results appear in People automatically");
-}
-
-async function scrapeObitPreset(key) {
-  await api("/api/obits/scrape", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target: key, crawl: true, max: Number(document.getElementById("ob-max").value) || 20 }),
-  });
-  toast(`Started scraping ${key} in background — check Overview → Recent Jobs`);
-}
-
-async function rematchObits() {
-  const res = await api("/api/obits/rematch", { method: "POST" });
-  toast(`Re-matched ${res.total} obituaries (${res.matched} archive matches)`);
-}
-
 // ---------------- SOURCES
 async function loadSources() {
   const { sources, obit_sources } = await api("/api/sources");
   const presets = document.getElementById("ob-presets");
   if (presets) {
-    presets.innerHTML = (obit_sources || []).map(s =>
-      `<button class="btn sm" onclick="scrapeObitPreset('${esc(s.key)}')">Scrape ${esc(s.name)}</button>`
-    ).join("");
+    presets.innerHTML = (obit_sources || []).length ? `
+      <table>
+        <thead><tr><th>Feed</th><th>Area</th></tr></thead>
+        <tbody>${obit_sources.map(s => `
+          <tr>
+            <td><strong>${esc(s.name)}</strong>${s.url ? ` · <a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">Site ↗</a>` : ""}</td>
+            <td>${esc([s.place, s.state].filter(Boolean).join(", ") || "—")}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>` : `<div class="small muted">No obituary feeds configured.</div>`;
   }
   const sSel = document.getElementById("s-source");
   sSel.innerHTML = `<option value="">All sources</option>` +
@@ -843,74 +936,16 @@ async function loadSources() {
       <td>
         <strong>${esc(s.title)}</strong>
         <div class="small muted">${esc(s.description || s.access)}</div>
-        <div class="mono small muted">${esc(s.key)} ${s.url ? `· <a href="${esc(s.url)}" target="_blank" rel="noopener">Original ↗</a>` : ""}</div>
+        ${s.url ? `<div class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">Original ↗</a></div>` : ""}
       </td>
       <td>${esc(s.place || "—")}${s.state ? `, ${esc(s.state)}` : ""}<div class="small muted">${esc(s.years)}</div></td>
       <td>
         <div>${s.page_count.toLocaleString()} pages</div>
         <div class="small muted">${s.listing_count ? s.listing_count.toLocaleString() + " listings" : (s.is_directory ? "Directory" : "Searchable text")}</div>
       </td>
-      <td><span class="badge ${s.status === "imported" ? "imported" : "catalog"}">${s.status === "imported" ? "Imported" : "Ready"}</span></td>
-      <td>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn sm ${s.status === "imported" ? "" : "primary"}" onclick="triggerScrape('${esc(s.key)}')">
-            ${s.status === "imported" ? "Re-scrape" : "Scrape & Index"}
-          </button>
-          ${s.status === "imported" && s.is_directory ? `<button class="btn sm" onclick="triggerExtract('${esc(s.key)}')">Extract</button>` : ""}
-        </div>
-      </td>
+      <td><span class="badge ${s.status === "imported" ? "imported" : "catalog"}">${s.status === "imported" ? "Imported" : "Ready to scrape"}</span></td>
     </tr>
   `).join("");
-}
-
-function toggleAddSource() {
-  const el = document.getElementById("add-source-card");
-  el.style.display = el.style.display === "none" ? "block" : "none";
-}
-
-async function submitAddSource() {
-  try {
-    await api("/api/sources/add", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key: document.getElementById("as-key").value,
-        title: document.getElementById("as-title").value,
-        kind: document.getElementById("as-kind").value,
-        url: document.getElementById("as-url").value,
-        item_id: document.getElementById("as-item-id").value,
-        place: document.getElementById("as-place").value,
-        state: document.getElementById("as-state").value,
-        years: document.getElementById("as-years").value,
-        is_directory: document.getElementById("as-dir").checked,
-      }),
-    });
-    toast("Added source to catalog");
-    toggleAddSource();
-    loadSources();
-  } catch (err) { toast("Error: " + err.message); }
-}
-
-async function triggerScrape(key) {
-  try {
-    await api("/api/scrape", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source_key: key, extract: true }),
-    });
-    toast(`Started scraping ${key} in background — check Overview → Recent Jobs`);
-  } catch (err) { toast("Error: " + err.message); }
-}
-
-async function triggerExtract(key = "") {
-  try {
-    await api("/api/extract", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source_key: key }),
-    });
-    toast("Started extracting people timelines in background");
-  } catch (err) { toast("Error: " + err.message); }
 }
 
 // ---------------- ARCHIVE SEARCH
@@ -922,24 +957,25 @@ async function runArchiveSearch() {
   const { results } = await api(`/api/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}&limit=30`);
   const box = document.getElementById("search-results");
   if (!results.length) {
-    box.innerHTML = `<div class="card muted">No matches for "${esc(q)}".</div>`;
+    box.innerHTML = `<div class="card empty"><strong>No matches for “${esc(q)}”</strong>Try a surname alone, or a street name without the number.</div>`;
     return;
   }
-  box.innerHTML = results.map(r => {
+  box.innerHTML = `<div class="small muted" style="margin-bottom:10px;">${results.length} result${results.length === 1 ? "" : "s"}${results.length >= 30 ? " (showing first 30)" : ""}</div>` + results.map(r => {
     const snippet = esc(r.snippet).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
     return `
-      <div class="card mt-1">
+      <div class="card result">
         <div class="flex-between">
           <div>
-            <strong>${esc(r.source_title)}</strong> · <span class="mono small">Page ${r.page}</span>
-            <span class="small muted"> · ${esc(r.place || "")} ${esc(r.state || "")} (${esc(r.years || "")})</span>
+            <strong>${esc(r.source_title)}</strong>
+            <span class="badge context" style="margin-left:6px;">p. ${r.page}</span>
+            <div class="small muted">${esc([r.place, r.state].filter(Boolean).join(", "))}${r.years ? ` · ${esc(r.years)}` : ""}</div>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn sm" onclick="openPage('${esc(r.key)}')">Read Full Page</button>
-            ${r.url ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Original PDF ↗</a>` : ""}
+          <div class="actions">
+            <button class="btn sm" onclick="openPage('${esc(r.key)}')">Read page</button>
+            ${r.url ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">PDF ↗</a>` : ""}
           </div>
         </div>
-        <div class="mono mt-1" style="color:#333;">${snippet}</div>
+        <div class="mono snippet">${snippet}</div>
       </div>
     `;
   }).join("");
@@ -948,7 +984,7 @@ async function runArchiveSearch() {
 async function openPage(docKey) {
   const doc = await api(`/api/page/${encodeURIComponent(docKey)}`);
   document.getElementById("modal-title").textContent = `${doc.source_title} — Page ${doc.page}`;
-  document.getElementById("modal-sub").textContent = `${doc.coverage || ""} · ${doc.key}`;
+  document.getElementById("modal-sub").textContent = doc.coverage || "";
   const link = document.getElementById("modal-pdf-link");
   if (doc.url) { link.href = doc.url; link.style.display = "inline-flex"; }
   else { link.style.display = "none"; }
@@ -969,35 +1005,34 @@ async function loadLeads() {
   const q = document.getElementById("l-search").value.trim();
   const res = await api(`/api/leads?stage=${encodeURIComponent(state.leadStage)}&q=${encodeURIComponent(q)}`);
   document.getElementById("ghl-status-line").textContent = res.ghl.configured
-    ? `Connected to Location ${res.ghl.location_id} (tag: ${res.ghl.tag})`
-    : "Not configured yet — copy .env.example to .env and add GHL_API_KEY + GHL_LOCATION_ID.";
+    ? "Proposed leads with their evidence. Approved leads are sent to GoHighLevel."
+    : "Proposed leads with their evidence. Approved leads are sent to GoHighLevel once it’s connected.";
 
   const box = document.getElementById("leads-list");
   if (!res.leads.length) {
-    box.innerHTML = `<div class="muted small" style="padding:20px 0;">No leads yet. Open <b>People Timelines</b> and click <b>Create Lead</b>, or let Grok Bot create them via CLI.</div>`;
+    box.innerHTML = state.leadStage === "Unreviewed"
+      ? `<div class="card empty"><strong>Nothing to review</strong>New proposed leads will appear here.</div>`
+      : `<div class="card empty"><strong>No leads here</strong>Try another filter.</div>`;
     return;
   }
   box.innerHTML = res.leads.map(l => `
-    <div class="timeline-item mt-1">
+    <div class="card lead-card mt-1">
       <div class="flex-between">
         <div>
-          <strong>${esc(l.contact)}</strong>
-          <span class="badge ${l.stage === "Sent to GHL" ? "imported" : "catalog"}" style="margin-left:6px;">${esc(l.stage)}</span>
+          <span style="font-family:var(--serif);font-size:18px;font-weight:600;">${esc(l.contact)}</span>
+          <span style="margin-left:6px;">${stageBadge(l.stage)}</span>
+          ${l.subject && l.subject !== l.contact ? `<div class="small" style="margin-top:2px;">Claim concerns <strong>${esc(l.subject)}</strong>${l.relationship === "Family" ? " (deceased). Contact a survivor." : ""}</div>` : ""}
           <div class="small muted">${esc(l.place_period)} · ${esc(l.strength_basis)}</div>
         </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <select onchange="updateLeadStage('${esc(l.id)}', this.value)" style="padding:4px 8px;font-size:12px;">
-            ${["Unreviewed","Ready","Sent to GHL","Archived"].map(st => `<option ${l.stage === st ? "selected" : ""}>${st}</option>`).join("")}
-          </select>
-          <button class="btn sm accent" onclick="pushLead('${esc(l.id)}')">${l.ghl_contact_id ? "Re-sync GHL" : "Push to GHL"}</button>
-        </div>
+        <div class="actions">${reviewButtons(l.id, l.stage, loadLeads)}</div>
       </div>
       ${l.ghl_error ? `<div class="small" style="color:var(--danger);margin-top:6px;">GHL error: ${esc(l.ghl_error)}</div>` : ""}
       ${l.ghl_contact_id ? `<div class="small muted mt-1">GHL Contact ID: <span class="mono">${esc(l.ghl_contact_id)}</span> · Pushed ${esc(l.ghl_pushed_at || "")}</div>` : ""}
-      <div class="mt-1 small">
-        <strong>Evidence (${(l.evidence || []).length}):</strong>
+      ${l.notes ? `<details class="mt-1" ${l.relationship === "Family" ? "open" : ""}><summary class="small muted">Notes (survivors, conditions)</summary><div class="small mt-1 text-box">${esc(l.notes)}</div></details>` : ""}
+      <div class="mt-2 small">
+        <h3 style="margin-bottom:4px;">Evidence · ${(l.evidence || []).length}</h3>
         ${(l.evidence || []).slice(0, 4).map(ev => `
-          <div class="mono" style="margin-top:4px;padding-left:10px;border-left:2px solid var(--border);">
+          <div class="mono evidence">
             ${esc(ev.excerpt)}
             <span class="muted"> — ${esc(ev.source_title)} ${ev.page ? `p.${ev.page}` : ""} ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener">↗</a>` : ""}</span>
           </div>
@@ -1007,45 +1042,11 @@ async function loadLeads() {
   `).join("");
 }
 
-async function updateLeadStage(id, stage) {
-  await api(`/api/leads/${encodeURIComponent(id)}/update`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ stage }),
-  });
-  toast(`Lead moved to ${stage}`);
-}
-
-async function testGhl() {
-  try {
-    const res = await api("/api/ghl/test", { method: "POST" });
-    toast(res.ok ? `GHL connected: ${res.location_name}` : `GHL error: ${res.error}`);
-  } catch (err) { toast("Error: " + err.message); }
-}
-
-async function pushLead(id) {
-  try {
-    const res = await api("/api/ghl/push", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lead_id: id }),
-    });
-    toast(`Pushed to GHL (contact ${res.contact_id})`);
-    loadLeads();
-  } catch (err) { toast("GHL error: " + err.message); }
-}
-
-async function pushAllReady() {
-  try {
-    const res = await api("/api/ghl/push-ready", { method: "POST" });
-    toast(`Pushed ${res.sent} of ${res.attempted} ready leads` + (res.failed.length ? ` (${res.failed.length} failed)` : ""));
-    loadLeads();
-  } catch (err) { toast("GHL error: " + err.message); }
-}
-
 // Initial boot
+const initialTab = location.hash.slice(1);
 loadOverview();
 loadSources();
+if (TABS.includes(initialTab) && initialTab !== "overview") switchTab(initialTab);
 </script>
 </body>
 </html>

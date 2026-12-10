@@ -61,6 +61,35 @@ DIRECT_ILLNESS = re.compile(
     re.I,
 )
 
+# A cancer mention is attributed to a relative when, shortly before the disease term,
+# the sentence names a family member ("his wife", "their son") or uses someone else's
+# possessive name ("following Aileen's treatment for Hodgkin's").
+RELATIVE_WINDOW = 90
+RELATION_RE = re.compile(
+    r"\b(?:wife|husband|spouse|son|daughter|child|children|mother|father|mom|dad|parents?|brother|sister|"
+    r"sibling|grandson|granddaughter|grandchild(?:ren)?|grandmother|grandfather|aunt|uncle|nephew|niece|"
+    r"cousin|in-law|stepson|stepdaughter|fianc[ée]e?|sweetheart)s?(?:'s|')?\b",
+    re.I,
+)
+POSSESSIVE_NAME_RE = re.compile(r"\b([A-Z][a-z]+)'s\b")
+NOT_PEOPLE = {"hodgkin", "huntsman", "jude", "lou", "gehrig", "parkinson", "alzheimer", "crohn", "god", "today"}
+
+
+SELF_CUE_RE = re.compile(r"\b(?:his|her|their)\s+own\s+(?:\w+\s+){0,2}$", re.I)
+
+
+def _relative_mention(sentence: str, term_start: int, self_names: set[str]) -> bool:
+    before = sentence[max(0, term_start - RELATIVE_WINDOW):term_start]
+    if SELF_CUE_RE.search(before):
+        return False
+    if RELATION_RE.search(before):
+        return True
+    return any(
+        m.group(1).lower() not in self_names and m.group(1).lower() not in NOT_PEOPLE
+        for m in POSSESSIVE_NAME_RE.finditer(before)
+    )
+
+
 # (label, state, optional custom regex; default matches word-bounded label)
 _RAW_PLACES: list[tuple[str, str, str | None]] = [
     ("St. George", "UT", r"\bSt\.?\s*George\b|\bSaint\s+George\b"),
@@ -98,17 +127,28 @@ def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", text).strip()) if s.strip()]
 
 
-def extract_cancer_mentions(text: str) -> tuple[bool, list[dict]]:
+def extract_cancer_mentions(text: str, name: str = "") -> tuple[bool, list[dict]]:
+    """Return (has a direct mention about the deceased, all mentions).
+
+    Each mention is tagged `about`: "self", "relative" (a family member's illness), or
+    "donation" (memorial-gift wording only). Only "self" mentions count as direct.
+    """
+    self_names = {w.lower() for w in re.findall(r"[A-Za-z]+", name) if len(w) > 1}
     mentions, direct_found, seen = [], False, set()
     for sentence in _sentences(text):
-        matched = [label for label, pat in CANCER_PATTERNS if pat.search(sentence)]
-        if not matched or sentence[:120] in seen:
+        hits = [(label, m.start()) for label, pat in CANCER_PATTERNS if (m := pat.search(sentence))]
+        if not hits or sentence[:120] in seen:
             continue
         seen.add(sentence[:120])
-        labels = [t for t in matched if t != "cancer"] or matched
-        is_direct = not (DONATION_ONLY.search(sentence) and not DIRECT_ILLNESS.search(sentence))
-        direct_found = direct_found or is_direct
-        mentions.append({"terms": labels, "direct": is_direct, "sentence": sentence[:500]})
+        labels = [t for t, _ in hits if t != "cancer"] or [t for t, _ in hits]
+        if DONATION_ONLY.search(sentence) and not DIRECT_ILLNESS.search(sentence):
+            about = "donation"
+        elif all(_relative_mention(sentence, pos, self_names) for _, pos in hits):
+            about = "relative"
+        else:
+            about = "self"
+        direct_found = direct_found or about == "self"
+        mentions.append({"terms": labels, "direct": about == "self", "about": about, "sentence": sentence[:500]})
     return direct_found, mentions
 
 
@@ -206,7 +246,7 @@ def save_obituary(
     name = (name or "").strip() or clean_text.splitlines()[0][:80]
     surname, first_name, extra = parse_name_parts(name)
     birth_year, death_year, age = extract_years_and_age(clean_text)
-    cancer_direct, cancer_mentions = extract_cancer_mentions(clean_text)
+    cancer_direct, cancer_mentions = extract_cancer_mentions(clean_text, name)
     locations, states = extract_locations(clean_text)
     if default_state and default_state not in states:
         states = sorted({*states, default_state})
@@ -248,17 +288,20 @@ def save_obituary(
 
 
 def rematch_all(conn: sqlite3.Connection) -> dict:
-    rows = conn.execute("SELECT id, name, states_json, cancer_direct FROM obituaries").fetchall()
+    """Re-run cancer extraction and archive matching for every stored obituary."""
+    rows = conn.execute("SELECT id, name, states_json, full_text FROM obituaries").fetchall()
     matched = 0
     for r in rows:
+        cancer_direct, cancer_mentions = extract_cancer_mentions(r["full_text"] or "", r["name"])
         surname, first_name, extra = parse_name_parts(r["name"])
         mp, md = cross_match_archive(conn, surname, first_name, extra, json.loads(r["states_json"] or "[]"))
         mc = len(mp) + len(md)
         matched += int(mc > 0)
-        prio = "high" if (r["cancer_direct"] or any(m["strength"] == "strong" for m in mp)) else ("medium" if mc else "low")
+        prio = "high" if (cancer_direct or any(m["strength"] == "strong" for m in mp)) else ("medium" if mc else "low")
         conn.execute(
-            "UPDATE obituaries SET matched_people_json=?, matched_docs_json=?, match_count=?, priority=? WHERE id=?",
-            (json.dumps(mp), json.dumps(md), mc, prio, r["id"]),
+            "UPDATE obituaries SET cancer_direct=?, cancer_mentions_json=?, matched_people_json=?, matched_docs_json=?, "
+            "match_count=?, priority=? WHERE id=?",
+            (int(cancer_direct), json.dumps(cancer_mentions), json.dumps(mp), json.dumps(md), mc, prio, r["id"]),
         )
     conn.commit()
     db.sync_people_enrichments(conn)
