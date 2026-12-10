@@ -712,8 +712,9 @@ def sync_people_enrichments(conn: sqlite3.Connection) -> dict:
         pk = f"OBIT:{ob['id']}"
         locations = json.loads(ob["locations_json"] or "[]")
         states = json.loads(ob["states_json"] or "[]")
-        state = states[0] if states else ""
-        # Strip trailing ", UT" from place names so places match directory style
+        # Prefer the state of the first/primary location rather than alphabetical order
+        m_st = re.search(r",\s*([A-Z]{2})$", locations[0]) if locations else None
+        state = m_st.group(1) if m_st else (states[0] if states else "")
         places = [re.sub(r",\s*[A-Z]{2}$", "", loc).strip() for loc in locations[:4]] or ([state] if state else ["Unknown"])
         conditions = list(manual_conds.get(pk, []))
         for cm in json.loads(ob["cancer_mentions_json"] or "[]"):
