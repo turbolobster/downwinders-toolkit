@@ -287,19 +287,27 @@ def cross_match_archive(
     matched_people.sort(key=lambda m: (not m["state_match"], m["strength"] != "strong", m["name"]))
 
     # Also check non-directory archive pages (e.g., Dixie Yearbooks, BYU Commencement, newspapers)
+    # Require adjacent first+surname or surname+first so unrelated names on the same page don't false-match.
     matched_docs: list[dict] = []
     seen_docs: set[str] = set()
     if len(fn) >= 3:
-        for sn in surnames[:2]:
+        for sn_raw in [surname, *extra_surnames][:2]:
+            sn = norm(sn_raw)
             if len(sn) < 3:
                 continue
-            hits = db.search_documents(conn, f"{first_name} {sn}", limit=5)
+            adj_pat = re.compile(
+                rf"\b(?:{re.escape(first_name)}[\w\s.\-]{{0,18}}{re.escape(sn_raw)}|{re.escape(sn_raw)},\s*{re.escape(first_name)})\b",
+                re.I,
+            )
+            hits = db.search_documents(conn, f"{first_name} {sn_raw}", limit=8)
             for h in hits:
-                # Only keep if both tokens appear closely in the snippet or full text
                 if h["key"] in seen_docs:
                     continue
                 if h["source_key"].startswith("loc-") or h["source_key"] == "ia-heber-utah-1954":
-                    continue  # already covered by people timelines
+                    continue
+                doc = db.get_document(conn, h["key"])
+                if not doc or not adj_pat.search(doc["text"]):
+                    continue
                 seen_docs.add(h["key"])
                 matched_docs.append(
                     {
@@ -567,9 +575,9 @@ def extract_obituary_from_html(raw_html: str, url: str = "") -> tuple[str, str, 
             if not name and obj.get("@type") == "Person" and isinstance(obj.get("name"), str):
                 name = html_lib.unescape(obj["name"]).strip()
             if not body and isinstance(obj.get("articleBody"), str) and len(obj["articleBody"]) > 120:
-                body = html_lib.unescape(obj["articleBody"]).strip()
+                body = _strip_html(html_lib.unescape(obj["articleBody"]))
             if not body and isinstance(obj.get("description"), str) and len(obj["description"]) > 200:
-                body = html_lib.unescape(obj["description"]).strip()
+                body = _strip_html(html_lib.unescape(obj["description"]))
             if not death_date and isinstance(obj.get("datePublished"), str):
                 death_date = obj["datePublished"][:10]
 
