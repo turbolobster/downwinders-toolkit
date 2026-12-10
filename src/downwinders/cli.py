@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -28,8 +29,8 @@ def main(argv: list[str] | None = None) -> None:
 
     # serve
     p_serve = sub.add_parser("serve", help="Start the local browser dashboard")
-    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (use 0.0.0.0 inside VMs/sandboxes)")
-    p_serve.add_argument("--port", type=int, default=8787, help="Port number")
+    p_serve.add_argument("--host", default=None, help="Bind host (defaults to HOST env or 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=None, help="Port number (defaults to PORT env or 8787)")
 
     # stats
     sub.add_parser("stats", help="Show corpus, timeline, and lead progress stats")
@@ -144,7 +145,9 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.cmd == "serve":
-        web.serve(host=args.host, port=args.port, db_path=args.db)
+        host = args.host or os.environ.get("HOST") or "127.0.0.1"
+        port = args.port or int(os.environ.get("PORT") or "8787")
+        web.serve(host=host, port=port, db_path=args.db)
         return
 
     conn = db.connect(args.db)
