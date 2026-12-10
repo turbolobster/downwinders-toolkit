@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import base64
+import hmac
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import threading
 import urllib.parse
@@ -12,6 +15,21 @@ import urllib.parse
 from . import db, extractor, ghl, scraper
 
 UI_HTML = Path(__file__).resolve().parent / "ui.html"
+
+
+def _auth_credentials(password_override: str | None = None) -> tuple[str, str] | None:
+    env = ghl.load_env()
+    password = (
+        password_override
+        if password_override is not None
+        else os.environ.get("DASHBOARD_PASSWORD", env.get("DASHBOARD_PASSWORD", ""))
+    ).strip()
+    if not password:
+        return None
+    username = (
+        os.environ.get("DASHBOARD_USERNAME", env.get("DASHBOARD_USERNAME", "admin")) or "admin"
+    ).strip()
+    return username, password
 
 
 def _run_bg(fn, *args, **kwargs):
@@ -42,10 +60,38 @@ def _bg_extract(db_path: Path | None, source_key: str | None):
         conn.close()
 
 
-def make_handler(db_path: Path | None):
+def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args) -> None:
             pass
+
+        def _check_auth(self) -> bool:
+            if not auth:
+                return True
+            header = self.headers.get("Authorization", "")
+            if header.startswith("Basic "):
+                try:
+                    decoded = base64.b64decode(header[6:].strip()).decode("utf-8", errors="replace")
+                    user, _, pwd = decoded.partition(":")
+                    if hmac.compare_digest(user, auth[0]) and hmac.compare_digest(pwd, auth[1]):
+                        return True
+                except Exception:
+                    pass
+            body = b"Authentication required.\n"
+            self.send_response(HTTPStatus.UNAUTHORIZED)
+            self.send_header("WWW-Authenticate", 'Basic realm="Downwinders Research Toolkit", charset="UTF-8"')
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return False
+
+        def do_HEAD(self) -> None:
+            if not self._check_auth():
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
 
         def _send_json(self, data: object, status: int = 200) -> None:
             body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -64,6 +110,8 @@ def make_handler(db_path: Path | None):
             return json.loads(raw) if raw.strip() else {}
 
         def do_GET(self) -> None:
+            if not self._check_auth():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -151,6 +199,8 @@ def make_handler(db_path: Path | None):
                 conn.close()
 
         def do_POST(self) -> None:
+            if not self._check_auth():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             conn = db.connect(db_path)
@@ -272,12 +322,19 @@ def make_handler(db_path: Path | None):
     return Handler
 
 
-def serve(host: str = "127.0.0.1", port: int = 8787, db_path: Path | None = None) -> None:
+def serve(
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    db_path: Path | None = None,
+    password: str | None = None,
+) -> None:
     conn = db.connect(db_path)
     db.sync_catalog(conn)
     conn.close()
-    server = ThreadingHTTPServer((host, port), make_handler(db_path))
-    print(f"Downwinders dashboard running at http://{host}:{port}", flush=True)
+    auth = _auth_credentials(password)
+    server = ThreadingHTTPServer((host, port), make_handler(db_path, auth=auth))
+    auth_note = f" (Basic Auth enabled for user '{auth[0]}')" if auth else " (no auth — set DASHBOARD_PASSWORD in .env to protect)"
+    print(f"Downwinders dashboard running at http://{host}:{port}{auth_note}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

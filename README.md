@@ -21,7 +21,7 @@ uv run downwinders serve
 ```
 
 Open **http://127.0.0.1:8787** in your browser.
-*(Inside a remote VM or Grok Bot sandbox, bind all interfaces with `uv run downwinders serve --host 0.0.0.0 --port 8787`.)*
+*(Inside a remote VM or Grok Bot sandbox, bind all interfaces with `uv run downwinders serve --host 0.0.0.0 --port 8787`. If you expose the dashboard via a tunnel like `cloudflared tunnel --url http://127.0.0.1:8787`, set `DASHBOARD_PASSWORD` in `.env` or pass `--password` to require HTTP Basic Auth.)*
 
 ## Connect GoHighLevel (optional, 2 minutes)
 

@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> None:
     p_serve = sub.add_parser("serve", help="Start the local browser dashboard")
     p_serve.add_argument("--host", default=None, help="Bind host (defaults to HOST env or 127.0.0.1)")
     p_serve.add_argument("--port", type=int, default=None, help="Port number (defaults to PORT env or 8787)")
+    p_serve.add_argument("--password", default=None, help="Optional Basic Auth password (overrides DASHBOARD_PASSWORD)")
 
     # stats
     sub.add_parser("stats", help="Show corpus, timeline, and lead progress stats")
@@ -147,7 +148,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "serve":
         host = args.host or os.environ.get("HOST") or "127.0.0.1"
         port = args.port or int(os.environ.get("PORT") or "8787")
-        web.serve(host=host, port=port, db_path=args.db)
+        web.serve(host=host, port=port, db_path=args.db, password=args.password)
         return
 
     conn = db.connect(args.db)
