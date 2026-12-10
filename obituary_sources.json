@@ -1,0 +1,31 @@
+{
+  "sources": [
+    {
+      "key": "stgeorge-news-obits",
+      "name": "St. George News Obituaries (Washington County, UT)",
+      "url": "https://www.stgeorgeutah.com/obituaries/",
+      "state": "UT",
+      "place": "St. George",
+      "crawl": true,
+      "notes": "Direct HTML obituary index for St. George / Washington County, Utah."
+    },
+    {
+      "key": "spilsbury-stgeorge-sitemap",
+      "name": "Spilsbury Mortuary (St. George, UT · Sitemap)",
+      "url": "https://www.spilsburymortuary.com/sitemap.xml",
+      "state": "UT",
+      "place": "St. George",
+      "crawl": true,
+      "notes": "Gzipped obituary sitemaps covering St. George & Southern Utah."
+    },
+    {
+      "key": "idaho-state-journal-rss",
+      "name": "Idaho State Journal Obituaries (Pocatello, ID · RSS)",
+      "url": "https://www.idahostatejournal.com/search/?f=rss&t=article&c=obituaries&l=25&s=start_time&sd=desc",
+      "state": "ID",
+      "place": "Pocatello",
+      "crawl": true,
+      "notes": "Public RSS feed for southeastern Idaho obituaries."
+    }
+  ]
+}

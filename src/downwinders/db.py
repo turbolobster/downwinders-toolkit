@@ -184,6 +184,42 @@ CREATE TABLE IF NOT EXISTS jobs (
     started_at TEXT NOT NULL,
     finished_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS obituaries (
+    id TEXT PRIMARY KEY,
+    url TEXT UNIQUE,
+    source_name TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    surname TEXT NOT NULL DEFAULT '',
+    first_name TEXT NOT NULL DEFAULT '',
+    birth_year INTEGER,
+    death_year INTEGER,
+    death_date TEXT NOT NULL DEFAULT '',
+    age INTEGER,
+    locations_json TEXT NOT NULL DEFAULT '[]',
+    states_json TEXT NOT NULL DEFAULT '[]',
+    cancer_direct INTEGER NOT NULL DEFAULT 0,
+    cancer_mentions_json TEXT NOT NULL DEFAULT '[]',
+    survivors_json TEXT NOT NULL DEFAULT '[]',
+    matched_people_json TEXT NOT NULL DEFAULT '[]',
+    matched_docs_json TEXT NOT NULL DEFAULT '[]',
+    match_count INTEGER NOT NULL DEFAULT 0,
+    priority TEXT NOT NULL DEFAULT 'low',
+    full_text TEXT NOT NULL,
+    scraped_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_obits_priority ON obituaries(priority, cancer_direct DESC, match_count DESC);
+CREATE INDEX IF NOT EXISTS idx_obits_surname ON obituaries(surname, first_name);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS obituaries_fts USING fts5(
+    obit_id UNINDEXED,
+    name,
+    locations,
+    cancer_text,
+    full_text,
+    tokenize='porter unicode61'
+);
 """
 
 
@@ -810,6 +846,10 @@ def get_stats(conn: sqlite3.Connection) -> dict:
         r["place"]
         for r in conn.execute("SELECT DISTINCT place FROM listings ORDER BY place ASC").fetchall()
     ]
+    obits_total = conn.execute("SELECT COUNT(*) FROM obituaries").fetchone()[0]
+    obits_cancer = conn.execute("SELECT COUNT(*) FROM obituaries WHERE cancer_direct = 1").fetchone()[0]
+    obits_matched = conn.execute("SELECT COUNT(*) FROM obituaries WHERE match_count > 0").fetchone()[0]
+    obits_high = conn.execute("SELECT COUNT(*) FROM obituaries WHERE priority = 'high'").fetchone()[0]
     return {
         "sources_imported": sources_imported,
         "sources_catalog": sources_catalog,
@@ -824,6 +864,12 @@ def get_stats(conn: sqlite3.Connection) -> dict:
         },
         "leads": leads_total,
         "lead_stages": lead_stages,
+        "obituaries": {
+            "total": obits_total,
+            "cancer": obits_cancer,
+            "matched": obits_matched,
+            "high": obits_high,
+        },
         "by_state": by_state,
         "places": places,
     }

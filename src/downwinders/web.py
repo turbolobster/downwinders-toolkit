@@ -12,7 +12,7 @@ from pathlib import Path
 import threading
 import urllib.parse
 
-from . import db, extractor, ghl, scraper
+from . import db, extractor, ghl, obituaries, scraper
 
 UI_HTML = Path(__file__).resolve().parent / "ui.html"
 
@@ -54,6 +54,37 @@ def _bg_extract(db_path: Path | None, source_key: str | None):
     conn = db.connect(db_path)
     try:
         extractor.run_extract(conn, [source_key] if source_key else None)
+    except Exception:
+        pass
+    finally:
+        conn.close()
+
+
+def _bg_obits_scrape(db_path: Path | None, target: str, crawl: bool, max_items: int, source_name: str, place: str, state: str):
+    conn = db.connect(db_path)
+    try:
+        srcs = {s["key"]: s for s in obituaries.load_obit_sources()}
+        if target in srcs:
+            s = srcs[target]
+            obituaries.scrape_obituaries(
+                conn,
+                s["url"],
+                source_name=source_name or s["name"],
+                crawl=True if crawl or s.get("crawl") else False,
+                max_items=max_items,
+                default_place=place or s.get("place", ""),
+                default_state=state or s.get("state", ""),
+            )
+        else:
+            obituaries.scrape_obituaries(
+                conn,
+                target,
+                source_name=source_name,
+                crawl=crawl,
+                max_items=max_items,
+                default_place=place,
+                default_state=state,
+            )
     except Exception:
         pass
     finally:
@@ -192,6 +223,32 @@ def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
                     )
                     return
 
+                if path == "/api/obits":
+                    self._send_json(
+                        {
+                            "items": obituaries.list_obituaries(
+                                conn,
+                                query=q1("q"),
+                                cancer_only=q1("cancer") == "1",
+                                matched_only=q1("matched") == "1",
+                                priority=q1("priority", "all"),
+                                state=q1("state", "all"),
+                                limit=min(200, max(1, int(q1("limit", "100")))),
+                            ),
+                            "sources": obituaries.load_obit_sources(),
+                        }
+                    )
+                    return
+
+                if path.startswith("/api/obits/"):
+                    oid = urllib.parse.unquote(path[len("/api/obits/") :])
+                    ob = obituaries.get_obituary(conn, oid)
+                    if not ob:
+                        self._send_json({"error": "Not found"}, 404)
+                        return
+                    self._send_json(ob)
+                    return
+
                 self._send_json({"error": "Not found"}, 404)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, 500)
@@ -266,6 +323,56 @@ def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
                         self._send_json({"ok": True, "lead": res["lead"], "pushed": True})
                         return
                     self._send_json({"ok": True, "lead": lead})
+                    return
+
+                if path == "/api/leads/from-obituary":
+                    oid = (body.get("obit_id") or "").strip()
+                    stage = (body.get("stage") or "Ready").strip()
+                    lead = obituaries.create_lead_from_obituary(conn, oid, stage=stage)
+                    if body.get("push_ghl"):
+                        res = ghl.push_lead(conn, lead["id"])
+                        self._send_json({"ok": True, "lead": res["lead"], "pushed": True})
+                        return
+                    self._send_json({"ok": True, "lead": lead})
+                    return
+
+                if path == "/api/obits/scrape":
+                    target = (body.get("target") or "").strip()
+                    if not target:
+                        self._send_json({"error": "target URL or source key required"}, 400)
+                        return
+                    _run_bg(
+                        _bg_obits_scrape,
+                        db_path,
+                        target,
+                        bool(body.get("crawl", True)),
+                        min(100, max(1, int(body.get("max", 20)))),
+                        body.get("source_name", ""),
+                        body.get("place", ""),
+                        body.get("state", ""),
+                    )
+                    self._send_json({"ok": True, "started": target})
+                    return
+
+                if path == "/api/obits/ingest":
+                    text = (body.get("text") or "").strip()
+                    if not text:
+                        self._send_json({"error": "text is required"}, 400)
+                        return
+                    saved = obituaries.save_obituary(
+                        conn,
+                        name=(body.get("name") or "").strip(),
+                        full_text=text,
+                        url=(body.get("url") or "").strip(),
+                        source_name=(body.get("source_name") or "Pasted in Dashboard").strip(),
+                        default_place=(body.get("place") or "").strip(),
+                        default_state=(body.get("state") or "").strip(),
+                    )
+                    self._send_json({"ok": True, "item": saved})
+                    return
+
+                if path == "/api/obits/rematch":
+                    self._send_json(obituaries.rematch_all(conn))
                     return
 
                 if path == "/api/leads/create":

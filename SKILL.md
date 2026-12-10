@@ -58,10 +58,39 @@ uv run downwinders search "St. George" --limit 20 --json
 uv run downwinders page utah-tech-dixie-1954:20 --json
 ```
 
-### 5. Create leads & push to GoHighLevel
+### 5. Scrape & cross-match obituaries (cancer + 1950s archive matches)
+```bash
+# List built-in regional obituary sources (St. George News, Spilsbury Mortuary, Idaho State Journal)
+uv run downwinders obits sources --json
+
+# Scrape a regional obituary source, funeral home sitemap.xml, RSS feed, or listing page
+uv run downwinders obits scrape spilsbury-stgeorge-sitemap --max 25 --json
+uv run downwinders obits scrape "https://example.com/obituaries" --crawl --max 25 --json
+
+# Ingest any obituary HTML/text you found via web search or browser (auto-extracts cancer, survivors, and archive matches!)
+uv run downwinders obits ingest /path/to/obit.txt --name "Mary (Smith) Jones" --url "https://..." --state UT --json
+echo "Obituary text..." | uv run downwinders obits ingest - --name "Fred Nackard" --state AZ --json
+
+# Filter scraped obituaries for direct cancer mentions or matches to 1950s archive people/yearbooks
+uv run downwinders obits list --cancer --json
+uv run downwinders obits list --matched --json
+uv run downwinders obits list --priority high --json
+uv run downwinders obits show <obit_id> --json
+
+# Generate obituary search queries for strong 1950s directory residents already in the database
+uv run downwinders obits match-targets --strength strong --limit 30 --json
+
+# Re-run cross-matching across all stored obituaries after scraping more 1950s directories
+uv run downwinders obits rematch --json
+```
+
+### 6. Create leads & push to GoHighLevel
 ```bash
 # Turn a person timeline into a lead with all listing citations automatically attached
 uv run downwinders leads from-person AZ:nackard:fred --stage Ready --json
+
+# Turn an obituary (+ its matched 1950s directory timeline, cancer quote, and survivors) into a lead & push to GHL
+uv run downwinders leads from-obituary <obit_id> --push --json
 
 # Or create and immediately push to GoHighLevel in one step
 uv run downwinders leads from-person AZ:nackard:fred --push --json

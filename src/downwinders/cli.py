@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import db, extractor, ghl, scraper, web
+from . import db, extractor, ghl, obituaries, scraper, web
 
 
 def _print(data: object, as_json: bool) -> None:
@@ -113,6 +113,10 @@ def main(argv: list[str] | None = None) -> None:
     p_lfp.add_argument("--stage", default="Ready")
     p_lfp.add_argument("--notes", default="")
     p_lfp.add_argument("--push", action="store_true", help="Also push immediately to GoHighLevel")
+    p_lfo = leads_sub.add_parser("from-obituary", help="Create a lead from an obituary (+ matched 1950s archive timeline)")
+    p_lfo.add_argument("obit_id")
+    p_lfo.add_argument("--stage", default="Ready")
+    p_lfo.add_argument("--push", action="store_true", help="Also push immediately to GoHighLevel")
     p_lc = leads_sub.add_parser("create", help="Create a custom lead")
     p_lc.add_argument("--contact", required=True)
     p_lc.add_argument("--place-period", default="")
@@ -142,6 +146,39 @@ def main(argv: list[str] | None = None) -> None:
     p_gp = ghl_sub.add_parser("push", help="Push one lead (contact + citation note) to GHL")
     p_gp.add_argument("lead_id")
     ghl_sub.add_parser("push-ready", help="Push all leads in Ready stage to GHL")
+
+    # obits
+    p_obits = sub.add_parser("obits", help="Scrape, ingest, and cross-match obituaries for cancer & archive hits")
+    ob_sub = p_obits.add_subparsers(dest="ob_cmd", required=True)
+    ob_sub.add_parser("sources", help="List built-in regional obituary sources (UT, ID, AZ)")
+    p_os = ob_sub.add_parser("scrape", help="Scrape an obituary URL, RSS feed, sitemap.xml, listing page, or source key")
+    p_os.add_argument("target", help="URL or source key from `obits sources`")
+    p_os.add_argument("--crawl", action="store_true", help="Discover and scrape obituary links on an index page")
+    p_os.add_argument("--max", type=int, default=20, help="Max obituaries to fetch (default: 20)")
+    p_os.add_argument("--source-name", default="")
+    p_os.add_argument("--place", default="")
+    p_os.add_argument("--state", default="")
+    p_oi = ob_sub.add_parser("ingest", help="Ingest a local obituary text/HTML file (or stdin with -)")
+    p_oi.add_argument("file", help="Path to file or '-' for stdin")
+    p_oi.add_argument("--name", default="")
+    p_oi.add_argument("--url", default="")
+    p_oi.add_argument("--source-name", default="Grok Bot")
+    p_oi.add_argument("--place", default="")
+    p_oi.add_argument("--state", default="")
+    p_ol = ob_sub.add_parser("list", help="List and filter scraped obituaries")
+    p_ol.add_argument("--query", "-q", default="")
+    p_ol.add_argument("--cancer", action="store_true", help="Only obituaries with direct cancer mentions")
+    p_ol.add_argument("--matched", action="store_true", help="Only obituaries matching existing 1950s archive people/pages")
+    p_ol.add_argument("--priority", default="all", choices=["all", "high", "medium", "low"])
+    p_ol.add_argument("--state", default="all")
+    p_ol.add_argument("--limit", type=int, default=50)
+    p_osh = ob_sub.add_parser("show", help="Show full parsed details for one obituary")
+    p_osh.add_argument("obit_id")
+    ob_sub.add_parser("rematch", help="Re-run archive cross-matching for all stored obituaries")
+    p_omt = ob_sub.add_parser("match-targets", help="Generate obituary search queries for people already in 1950s directories")
+    p_omt.add_argument("--strength", default="strong", choices=["all", "strong", "moderate", "weak"])
+    p_omt.add_argument("--state", default="all")
+    p_omt.add_argument("--limit", type=int, default=30)
 
     args = parser.parse_args(argv)
 
@@ -312,6 +349,13 @@ def main(argv: list[str] | None = None) -> None:
                     _print(res, args.json)
                 else:
                     _print(lead, args.json)
+            elif args.leads_cmd == "from-obituary":
+                lead = obituaries.create_lead_from_obituary(conn, args.obit_id, stage=args.stage)
+                if args.push:
+                    res = ghl.push_lead(conn, lead["id"])
+                    _print(res, args.json)
+                else:
+                    _print(lead, args.json)
             elif args.leads_cmd == "create":
                 lead = db.create_lead(
                     conn,
@@ -341,6 +385,102 @@ def main(argv: list[str] | None = None) -> None:
             elif args.ghl_cmd == "push-ready":
                 _print(ghl.push_ready_leads(conn), args.json)
             return
+
+        if args.cmd == "obits":
+            if args.ob_cmd == "sources":
+                srcs = obituaries.load_obit_sources()
+                if args.json:
+                    _print(srcs, True)
+                else:
+                    for s in srcs:
+                        print(f"[{s['state']}] {s['key']} — {s['name']}\n    {s['url']}")
+                return
+            if args.ob_cmd == "scrape":
+                srcs = {s["key"]: s for s in obituaries.load_obit_sources()}
+                if args.target in srcs:
+                    s = srcs[args.target]
+                    res = obituaries.scrape_obituaries(
+                        conn,
+                        s["url"],
+                        source_name=args.source_name or s["name"],
+                        crawl=True if args.crawl or s.get("crawl") else False,
+                        max_items=args.max,
+                        default_place=args.place or s.get("place", ""),
+                        default_state=args.state or s.get("state", ""),
+                    )
+                else:
+                    res = obituaries.scrape_obituaries(
+                        conn,
+                        args.target,
+                        source_name=args.source_name,
+                        crawl=args.crawl,
+                        max_items=args.max,
+                        default_place=args.place,
+                        default_state=args.state,
+                    )
+                if args.json:
+                    _print(res, True)
+                else:
+                    print(f"Scraped {res['scraped']} obituaries (cancer: {res['cancer']}, archive matches: {res['matched']}, errors: {res['errors']})")
+                    for item in res["items"][:10]:
+                        flags = []
+                        if item["cancer_direct"]:
+                            flags.append("CANCER")
+                        if item["match_count"]:
+                            flags.append(f"MATCH({item['match_count']})")
+                        print(f"  [{item['priority']:6}] {item['name']} {' '.join(flags)} | {', '.join(item['locations'][:2])} | id={item['id']}")
+                return
+            if args.ob_cmd == "ingest":
+                raw = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8", errors="replace")
+                name = args.name
+                death_date = ""
+                if "<html" in raw[:500].lower() or "<body" in raw[:1500].lower():
+                    ename, body, death_date = obituaries.extract_obituary_from_html(raw, args.url)
+                    name = name or ename
+                    raw = body or raw
+                saved = obituaries.save_obituary(
+                    conn,
+                    name=name,
+                    full_text=raw,
+                    url=args.url,
+                    source_name=args.source_name,
+                    death_date=death_date,
+                    default_place=args.place,
+                    default_state=args.state,
+                )
+                _print(saved, args.json)
+                return
+            if args.ob_cmd == "list":
+                items = obituaries.list_obituaries(
+                    conn,
+                    query=args.query,
+                    cancer_only=args.cancer,
+                    matched_only=args.matched,
+                    priority=args.priority,
+                    state=args.state,
+                    limit=args.limit,
+                )
+                if args.json:
+                    _print(items, True)
+                else:
+                    print(f"Showing {len(items)} obituaries:")
+                    for o in items:
+                        c = "CANCER" if o["cancer_direct"] else "-"
+                        m = f"MATCH({o['match_count']})" if o["match_count"] else "-"
+                        print(f"  [{o['priority']:6}] {o['name']:28} | {c:6} | {m:8} | {', '.join(o['locations'][:2])} | {o['id']}")
+                return
+            if args.ob_cmd == "show":
+                obit = obituaries.get_obituary(conn, args.obit_id)
+                if not obit:
+                    raise SystemExit(f"Obituary not found: {args.obit_id}")
+                _print(obit, args.json)
+                return
+            if args.ob_cmd == "rematch":
+                _print(obituaries.rematch_all(conn), args.json)
+                return
+            if args.ob_cmd == "match-targets":
+                _print(obituaries.generate_match_targets(conn, strength=args.strength, state=args.state, limit=args.limit), args.json)
+                return
     finally:
         conn.close()
 
