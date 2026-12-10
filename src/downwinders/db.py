@@ -125,8 +125,32 @@ CREATE TABLE IF NOT EXISTS people (
     addresses_json TEXT NOT NULL,
     sources_json TEXT NOT NULL DEFAULT '[]',
     listing_count INTEGER NOT NULL DEFAULT 0,
-    search_text TEXT NOT NULL
+    search_text TEXT NOT NULL,
+    birth_year INTEGER,
+    death_year INTEGER,
+    death_date TEXT NOT NULL DEFAULT '',
+    obituary_id TEXT,
+    obituary_url TEXT NOT NULL DEFAULT '',
+    conditions_json TEXT NOT NULL DEFAULT '[]',
+    survivors_json TEXT NOT NULL DEFAULT '[]',
+    clues_json TEXT NOT NULL DEFAULT '[]',
+    has_cancer INTEGER NOT NULL DEFAULT 0,
+    has_obituary INTEGER NOT NULL DEFAULT 0,
+    has_timeline INTEGER NOT NULL DEFAULT 1,
+    clue_score INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS person_conditions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_key TEXT NOT NULL,
+    term TEXT NOT NULL,
+    quote TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    direct INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_conditions_key ON person_conditions(person_key);
 
 CREATE INDEX IF NOT EXISTS idx_people_strength ON people(strength, covered_span_months DESC, covered_editions DESC);
 CREATE INDEX IF NOT EXISTS idx_people_state ON people(state);
@@ -225,6 +249,25 @@ CREATE VIRTUAL TABLE IF NOT EXISTS obituaries_fts USING fts5(
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_SQL)
+    existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(people)").fetchall()}
+    migrations = [
+        ("birth_year", "INTEGER"),
+        ("death_year", "INTEGER"),
+        ("death_date", "TEXT NOT NULL DEFAULT ''"),
+        ("obituary_id", "TEXT"),
+        ("obituary_url", "TEXT NOT NULL DEFAULT ''"),
+        ("conditions_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("survivors_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("clues_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("has_cancer", "INTEGER NOT NULL DEFAULT 0"),
+        ("has_obituary", "INTEGER NOT NULL DEFAULT 0"),
+        ("has_timeline", "INTEGER NOT NULL DEFAULT 1"),
+        ("clue_score", "INTEGER NOT NULL DEFAULT 0"),
+    ]
+    for col, col_def in migrations:
+        if col not in existing_cols:
+            conn.execute(f"ALTER TABLE people ADD COLUMN {col} {col_def}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_people_clues ON people(clue_score DESC, has_cancer DESC, has_obituary DESC)")
 
 
 def sync_catalog(conn: sqlite3.Connection, catalog_path: Path = DEFAULT_SOURCES_JSON) -> int:
@@ -499,13 +542,284 @@ def get_document(conn: sqlite3.Connection, doc_key: str) -> dict | None:
     return dict(row) if row else None
 
 
+def _deserialize_person(row: sqlite3.Row) -> dict:
+    item = dict(row)
+    item["places"] = json.loads(item.pop("places_json"))
+    item["addresses"] = json.loads(item.pop("addresses_json"))
+    item["sources"] = json.loads(item.pop("sources_json"))
+    item["conditions"] = json.loads(item.pop("conditions_json") or "[]")
+    item["survivors"] = json.loads(item.pop("survivors_json") or "[]")
+    item["clues"] = json.loads(item.pop("clues_json") or "[]")
+    item["has_cancer"] = bool(item.get("has_cancer"))
+    item["has_obituary"] = bool(item.get("has_obituary"))
+    item["has_timeline"] = bool(item.get("has_timeline"))
+    return item
+
+
+def _build_person_clues(
+    strength: str,
+    covered_editions: int,
+    covered_span_months: int,
+    has_timeline: bool,
+    has_obituary: bool,
+    conditions: list[dict],
+    survivors: list[str],
+    birth_year: int | None,
+    death_year: int | None,
+) -> tuple[list[dict], bool, int]:
+    clues: list[dict] = []
+    direct_conds = [c for c in conditions if c.get("direct", True)]
+    has_cancer = bool(direct_conds)
+    score = 0
+
+    for c in direct_conds[:3]:
+        src = c.get("source") or "obituary"
+        clues.append({"kind": "cancer", "label": f"{c['term']} ({src})"})
+    if not direct_conds and conditions:
+        clues.append({"kind": "note", "label": f"{conditions[0]['term']} (mention)"})
+
+    if has_timeline and has_obituary:
+        clues.append({"kind": "match", "label": "Directory + Obituary match"})
+        score += 45
+
+    if has_cancer:
+        score += 60
+        if birth_year is None or birth_year <= 1962:
+            score += 15
+
+    if has_timeline:
+        if strength == "strong":
+            clues.append({"kind": "timeline", "label": f"1951–62 ({covered_editions} ed · {covered_span_months}m)"})
+            score += 40 + min(20, covered_editions * 2)
+        elif strength == "moderate":
+            clues.append({"kind": "timeline", "label": f"Moderate ({covered_editions} cov ed)"})
+            score += 20
+        elif strength == "weak":
+            clues.append({"kind": "timeline", "label": "1 listing in 1951–62"})
+            score += 10
+
+    if has_obituary:
+        span = f" ({birth_year or '?'}–{death_year or '?'})" if (birth_year or death_year) else ""
+        clues.append({"kind": "death", "label": f"Obituary{span}"})
+        score += 12
+    if survivors:
+        clues.append({"kind": "survivors", "label": "Survivors listed"})
+        score += 8
+
+    return clues, has_cancer, score
+
+
+def sync_people_enrichments(conn: sqlite3.Connection) -> dict:
+    """Project all obituaries and manual conditions onto unified `people` rows and refresh FTS."""
+    # Remove old obituary-only people rows before re-projecting
+    conn.execute("DELETE FROM people WHERE has_timeline = 0")
+    # Reset enrichment columns on directory-backed people
+    conn.execute(
+        """
+        UPDATE people SET
+            birth_year = NULL, death_year = NULL, death_date = '',
+            obituary_id = NULL, obituary_url = '',
+            conditions_json = '[]', survivors_json = '[]', clues_json = '[]',
+            has_cancer = 0, has_obituary = 0, clue_score = 0
+        WHERE has_timeline = 1
+        """
+    )
+
+    # Load manual conditions by person_key
+    manual_conds: dict[str, list[dict]] = {}
+    for r in conn.execute("SELECT * FROM person_conditions ORDER BY id ASC").fetchall():
+        manual_conds.setdefault(r["person_key"], []).append(
+            {"term": r["term"], "direct": bool(r["direct"]), "quote": r["quote"], "source": r["source"] or "manual"}
+        )
+
+    # Map obituaries -> matched directory person or new OBIT:<id> person
+    attached_obits: dict[str, dict] = {}
+    standalone_obits: list[dict] = []
+    for r in conn.execute("SELECT * FROM obituaries ORDER BY scraped_at DESC").fetchall():
+        ob = dict(r)
+        mp = json.loads(ob["matched_people_json"] or "[]")
+        if mp:
+            attached_obits.setdefault(mp[0]["person_key"], ob)
+        else:
+            standalone_obits.append(ob)
+
+    # Enrich all directory-backed people
+    dir_rows = conn.execute("SELECT * FROM people WHERE has_timeline = 1").fetchall()
+    for r in dir_rows:
+        pk = r["person_key"]
+        sources = [s for s in json.loads(r["sources_json"] or "[]") if s.get("kind") != "obituary"]
+        conditions = list(manual_conds.get(pk, []))
+        survivors: list[str] = []
+        birth_year = None
+        death_year = None
+        death_date = ""
+        obit_id = None
+        obit_url = ""
+        has_obit = False
+
+        ob = attached_obits.get(pk)
+        if ob:
+            has_obit = True
+            birth_year = ob["birth_year"]
+            death_year = ob["death_year"]
+            death_date = ob["death_date"] or ""
+            obit_id = ob["id"]
+            obit_url = ob["url"] or ""
+            survivors = json.loads(ob["survivors_json"] or "[]")
+            for cm in json.loads(ob["cancer_mentions_json"] or "[]"):
+                for term in cm.get("terms", []):
+                    conditions.append(
+                        {"term": term.title(), "direct": bool(cm.get("direct", True)), "quote": cm.get("sentence", ""), "source": "obituary"}
+                    )
+            sources.append(
+                {
+                    "key": f"obit:{ob['id']}",
+                    "kind": "obituary",
+                    "title": ob["source_name"] or "Obituary",
+                    "publisher": ob["source_name"] or "Obituary",
+                    "url": ob["url"] or "",
+                    "count": 1,
+                }
+            )
+
+        clues, has_cancer, score = _build_person_clues(
+            r["strength"], r["covered_editions"], r["covered_span_months"],
+            True, has_obit, conditions, survivors, birth_year, death_year,
+        )
+        search_extra = " ".join(
+            [*(c["term"] for c in conditions), *survivors, *(c["label"] for c in clues)]
+        )
+        base_search = r["search_text"]
+        full_search = (base_search + " " + search_extra).strip()[:2400]
+        conn.execute(
+            """
+            UPDATE people SET
+                sources_json = ?, birth_year = ?, death_year = ?, death_date = ?,
+                obituary_id = ?, obituary_url = ?, conditions_json = ?, survivors_json = ?,
+                clues_json = ?, has_cancer = ?, has_obituary = ?, clue_score = ?, search_text = ?
+            WHERE person_key = ?
+            """,
+            (
+                json.dumps(sources), birth_year, death_year, death_date,
+                obit_id, obit_url, json.dumps(conditions), json.dumps(survivors),
+                json.dumps(clues), 1 if has_cancer else 0, 1 if has_obit else 0,
+                score, full_search, pk,
+            ),
+        )
+
+    # Insert standalone obituary-discovered people
+    for ob in standalone_obits:
+        pk = f"OBIT:{ob['id']}"
+        locations = json.loads(ob["locations_json"] or "[]")
+        states = json.loads(ob["states_json"] or "[]")
+        state = states[0] if states else ""
+        # Strip trailing ", UT" from place names so places match directory style
+        places = [re.sub(r",\s*[A-Z]{2}$", "", loc).strip() for loc in locations[:4]] or ([state] if state else ["Unknown"])
+        conditions = list(manual_conds.get(pk, []))
+        for cm in json.loads(ob["cancer_mentions_json"] or "[]"):
+            for term in cm.get("terms", []):
+                conditions.append(
+                    {"term": term.title(), "direct": bool(cm.get("direct", True)), "quote": cm.get("sentence", ""), "source": "obituary"}
+                )
+        survivors = json.loads(ob["survivors_json"] or "[]")
+        clues, has_cancer, score = _build_person_clues(
+            "obituary", 0, 0, False, True, conditions, survivors, ob["birth_year"], ob["death_year"]
+        )
+        sources = [
+            {
+                "key": f"obit:{ob['id']}",
+                "kind": "obituary",
+                "title": ob["source_name"] or "Obituary",
+                "publisher": ob["source_name"] or "Obituary",
+                "url": ob["url"] or "",
+                "count": 1,
+            }
+        ]
+        # Include any matched non-directory docs (e.g. Dixie Yearbook)
+        for md in json.loads(ob["matched_docs_json"] or "[]"):
+            sources.append(
+                {
+                    "key": md["document_key"],
+                    "kind": "archive",
+                    "title": f"{md['source_title']} p.{md['page']}",
+                    "publisher": md["source_title"],
+                    "url": md.get("url") or "",
+                    "count": 1,
+                }
+            )
+            clues.insert(0, {"kind": "match", "label": f"Archive match ({md['source_title']})"})
+            score += 35
+
+        first_date = f"{ob['birth_year']}-01" if ob["birth_year"] else ""
+        last_date = f"{ob['death_year']}-01" if ob["death_year"] else (ob["death_date"][:7] if ob["death_date"] else "")
+        basis = ", ".join(c["label"] for c in clues) or "Discovered from obituary"
+        search_text = " ".join(
+            [ob["name"], *locations, *(c["term"] for c in conditions), *survivors, ob["source_name"]]
+        )[:2400]
+
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO people (
+                person_key, name, surname, places_json, state, first_date, last_date,
+                editions, covered_editions, covered_span_months, strength, basis,
+                addresses_json, sources_json, listing_count, search_text,
+                birth_year, death_year, death_date, obituary_id, obituary_url,
+                conditions_json, survivors_json, clues_json, has_cancer, has_obituary,
+                has_timeline, clue_score
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, '[]', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+            """,
+            (
+                pk, ob["name"], ob["surname"] or ob["name"], json.dumps(places), state,
+                first_date, last_date, "obituary", basis, json.dumps(sources), search_text,
+                ob["birth_year"], ob["death_year"], ob["death_date"] or "",
+                ob["id"], ob["url"] or "", json.dumps(conditions), json.dumps(survivors),
+                json.dumps(clues), 1 if has_cancer else 0, score,
+            ),
+        )
+
+    # Refresh people_fts cleanly
+    conn.execute("DELETE FROM people_fts")
+    conn.execute(
+        """
+        INSERT INTO people_fts (person_key, name, places, search_text)
+        SELECT person_key, name, places_json, search_text FROM people
+        """
+    )
+    conn.commit()
+    total = conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+    cancer = conn.execute("SELECT COUNT(*) FROM people WHERE has_cancer = 1").fetchone()[0]
+    obits = conn.execute("SELECT COUNT(*) FROM people WHERE has_obituary = 1").fetchone()[0]
+    return {"total_people": total, "with_cancer": cancer, "with_obituary": obits}
+
+
+def add_person_condition(
+    conn: sqlite3.Connection,
+    person_key: str,
+    term: str,
+    quote: str = "",
+    source: str = "manual",
+    direct: bool = True,
+) -> dict:
+    row = conn.execute("SELECT person_key FROM people WHERE person_key = ?", (person_key,)).fetchone()
+    if not row:
+        raise ValueError(f"Person not found: {person_key}")
+    conn.execute(
+        "INSERT INTO person_conditions (person_key, term, quote, source, direct, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (person_key, term.strip(), quote.strip(), source.strip() or "manual", 1 if direct else 0, utc_now()),
+    )
+    conn.commit()
+    sync_people_enrichments(conn)
+    return get_person(conn, person_key)  # type: ignore[return-value]
+
+
 def query_people(
     conn: sqlite3.Connection,
     query: str | None = None,
     strength: str | None = None,
+    clue: str | None = None,
     state: str | None = None,
     place: str | None = None,
-    sort: str = "strength",
+    sort: str = "clues",
     order: str = "desc",
     limit: int = 100,
     offset: int = 0,
@@ -514,9 +828,19 @@ def query_people(
     params: list = []
     use_fts = bool(query and query.strip())
 
-    if strength and strength != "all":
+    # Unified clue/status filter
+    if clue == "cancer":
+        conditions.append("p.has_cancer = 1")
+    elif clue == "obituary":
+        conditions.append("p.has_obituary = 1")
+    elif clue == "matched":
+        conditions.append("p.has_timeline = 1 AND p.has_obituary = 1")
+    elif clue == "strong":
+        conditions.append("p.strength = 'strong'")
+    elif strength and strength != "all":
         conditions.append("p.strength = ?")
         params.append(strength)
+
     if state and state != "all":
         conditions.append("p.state = ?")
         params.append(state)
@@ -524,17 +848,20 @@ def query_people(
         conditions.append("p.places_json LIKE ?")
         params.append(f'%"{place}"%')
 
-    strength_rank = "CASE p.strength WHEN 'strong' THEN 4 WHEN 'moderate' THEN 3 WHEN 'weak' THEN 2 ELSE 1 END"
+    strength_rank = "CASE p.strength WHEN 'strong' THEN 4 WHEN 'moderate' THEN 3 WHEN 'weak' THEN 2 WHEN 'obituary' THEN 2 ELSE 1 END"
     direction = "ASC" if order.lower() == "asc" else "DESC"
     sort_map = {
+        "clues": f"p.clue_score {direction}, p.has_cancer DESC, p.covered_span_months DESC, p.name ASC",
         "name": f"p.name {direction}",
         "place": f"p.places_json {direction}, p.name ASC",
-        "years": f"p.first_date {direction}, p.last_date {direction}",
+        "years": f"COALESCE(NULLIF(p.first_date,''), CAST(p.birth_year AS TEXT), '9999') {direction}, p.last_date {direction}",
+        "sources": f"(p.listing_count + p.has_obituary) {direction}, p.editions {direction}",
         "editions": f"p.covered_editions {direction}, p.editions {direction}",
         "span": f"p.covered_span_months {direction}, p.covered_editions DESC",
         "strength": f"{strength_rank} {direction}, p.covered_span_months DESC, p.covered_editions DESC, p.name ASC",
+        "status": f"COALESCE((SELECT stage FROM leads l WHERE l.person_key = p.person_key LIMIT 1), '') {direction}, p.clue_score DESC",
     }
-    order_sql = sort_map.get(sort, sort_map["strength"])
+    order_sql = sort_map.get(sort, sort_map["clues"])
 
     if use_fts:
         fts = _fts_query(query or "")
@@ -576,14 +903,7 @@ def query_people(
             [*params, limit, offset],
         ).fetchall()
 
-    items = []
-    for r in rows:
-        item = dict(r)
-        item["places"] = json.loads(item.pop("places_json"))
-        item["addresses"] = json.loads(item.pop("addresses_json"))
-        item["sources"] = json.loads(item.pop("sources_json"))
-        items.append(item)
-    return {"items": items, "total": total}
+    return {"items": [_deserialize_person(r) for r in rows], "total": total}
 
 
 def get_person(conn: sqlite3.Connection, person_key: str) -> dict | None:
@@ -599,10 +919,7 @@ def get_person(conn: sqlite3.Connection, person_key: str) -> dict | None:
     ).fetchone()
     if not row:
         return None
-    person = dict(row)
-    person["places"] = json.loads(person.pop("places_json"))
-    person["addresses"] = json.loads(person.pop("addresses_json"))
-    person["sources"] = json.loads(person.pop("sources_json"))
+    person = _deserialize_person(row)
     listings = conn.execute(
         """
         SELECT l.*, d.url AS page_url, s.title AS source_title, s.publisher AS source_publisher, s.url AS source_url
@@ -615,6 +932,14 @@ def get_person(conn: sqlite3.Connection, person_key: str) -> dict | None:
         (person_key,),
     ).fetchall()
     person["listings"] = [dict(x) for x in listings]
+    if person.get("obituary_id"):
+        ob_row = conn.execute("SELECT * FROM obituaries WHERE id = ?", (person["obituary_id"],)).fetchone()
+        if ob_row:
+            ob = dict(ob_row)
+            ob["cancer_mentions"] = json.loads(ob.pop("cancer_mentions_json") or "[]")
+            ob["survivors"] = json.loads(ob.pop("survivors_json") or "[]")
+            ob["locations"] = json.loads(ob.pop("locations_json") or "[]")
+            person["obituary"] = ob
     return person
 
 
@@ -628,7 +953,6 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
 
     lead_id = str(uuid.uuid4())[:12]
     now = utc_now()
-    # Format display name "Given Surname" from "Surname, Given"
     name = person["name"]
     if "," in name:
         surname, given = [x.strip() for x in name.split(",", 1)]
@@ -636,9 +960,18 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
     else:
         display_name = name
     places = ", ".join(person["places"])
-    place_period = f"{places}, {person['state']} · {person['first_date'][:4]}–{person['last_date'][:4]}"
-    source_names = ", ".join(s["title"] for s in person["sources"]) if person["sources"] else "Historical directories"
-    strength_basis = f"{person['strength'].title()} — {person['basis']}"
+    y1 = person["first_date"][:4] if person["first_date"] else (str(person["birth_year"]) if person.get("birth_year") else "?")
+    y2 = person["last_date"][:4] if person["last_date"] else (str(person["death_year"]) if person.get("death_year") else "?")
+    place_period = f"{places}{', ' + person['state'] if person['state'] else ''} · {y1}–{y2}"
+    source_names = ", ".join(s["title"] for s in person["sources"]) if person["sources"] else "Historical records"
+    clue_labels = [c["label"] for c in person.get("clues", [])]
+    strength_basis = " | ".join(clue_labels) if clue_labels else f"{person['strength'].title()} — {person['basis']}"
+
+    note_parts = [n for n in [notes.strip()] if n]
+    if person.get("survivors"):
+        note_parts.append("Survivors:\n" + "\n".join(person["survivors"]))
+    if person.get("conditions"):
+        note_parts.append("Conditions:\n" + "\n".join(f"- {c['term']}: {c.get('quote', '')}" for c in person["conditions"]))
 
     conn.execute(
         """
@@ -647,7 +980,7 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
             stage, notes, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (lead_id, person_key, display_name, place_period, source_names, strength_basis, stage, notes, now, now),
+        (lead_id, person_key, display_name, place_period, source_names, strength_basis, stage, "\n\n".join(note_parts), now, now),
     )
     for item in person["listings"]:
         note = f"{item['edition']} ({item['place']}, {item['state']})"
@@ -670,6 +1003,20 @@ def create_lead_from_person(conn: sqlite3.Connection, person_key: str, stage: st
                 note,
                 now,
             ),
+        )
+    if person.get("obituary"):
+        ob = person["obituary"]
+        excerpt = (
+            person["conditions"][0]["quote"]
+            if person.get("conditions") and person["conditions"][0].get("quote")
+            else (person["survivors"][0] if person.get("survivors") else ob["full_text"][:300])
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO evidence (lead_id, document_key, source_title, page, url, excerpt, note, created_at)
+            VALUES (?, ?, ?, NULL, ?, ?, ?, ?)
+            """,
+            (lead_id, f"obit:{ob['id']}", f"Obituary ({ob['source_name']})", ob.get("url") or "", excerpt, "Obituary record", now),
         )
     conn.commit()
     return get_lead(conn, lead_id)  # type: ignore[return-value]
@@ -842,13 +1189,15 @@ def get_stats(conn: sqlite3.Connection) -> dict:
         row["people"] = people_by_state.get(row["state"], 0)
         row["strong_people"] = strong_by_state.get(row["state"], 0)
 
-    places = [
-        r["place"]
-        for r in conn.execute("SELECT DISTINCT place FROM listings ORDER BY place ASC").fetchall()
-    ]
+    place_set: set[str] = set()
+    for r in conn.execute("SELECT DISTINCT places_json FROM people").fetchall():
+        for pl in json.loads(r["places_json"] or "[]"):
+            if pl and pl != "Unknown":
+                place_set.add(pl)
+    places = sorted(place_set)
     obits_total = conn.execute("SELECT COUNT(*) FROM obituaries").fetchone()[0]
-    obits_cancer = conn.execute("SELECT COUNT(*) FROM obituaries WHERE cancer_direct = 1").fetchone()[0]
-    obits_matched = conn.execute("SELECT COUNT(*) FROM obituaries WHERE match_count > 0").fetchone()[0]
+    obits_cancer = conn.execute("SELECT COUNT(*) FROM people WHERE has_cancer = 1").fetchone()[0]
+    obits_matched = conn.execute("SELECT COUNT(*) FROM people WHERE has_timeline = 1 AND has_obituary = 1").fetchone()[0]
     obits_high = conn.execute("SELECT COUNT(*) FROM obituaries WHERE priority = 'high'").fetchone()[0]
     return {
         "sources_imported": sources_imported,

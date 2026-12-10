@@ -432,6 +432,7 @@ def rebuild_people(conn: sqlite3.Connection) -> dict:
         fts_rows,
     )
     conn.commit()
+    db.sync_people_enrichments(conn)
     return {"total_people": len(people_rows), "total_listings": len(rows), "strengths": dict(counts)}
 
 

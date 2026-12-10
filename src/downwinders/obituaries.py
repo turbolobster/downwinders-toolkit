@@ -428,6 +428,7 @@ def save_obituary(
         (obit_id, name, " ".join(locations), cancer_text, clean_text),
     )
     conn.commit()
+    db.sync_people_enrichments(conn)
     return get_obituary(conn, obit_id)  # type: ignore[return-value]
 
 
@@ -521,6 +522,7 @@ def rematch_all(conn: sqlite3.Connection) -> dict:
             (json.dumps(mp), json.dumps(md), mc, prio, d["id"]),
         )
     conn.commit()
+    db.sync_people_enrichments(conn)
     return {"total": len(rows), "matched": matched, "high_priority": high}
 
 

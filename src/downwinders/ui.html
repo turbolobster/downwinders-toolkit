@@ -201,8 +201,7 @@
     </div>
     <nav id="nav">
       <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="people">People Timelines</button>
-      <button data-tab="obits">Obituaries</button>
+      <button data-tab="people">People</button>
       <button data-tab="sources">Sources &amp; Catalog</button>
       <button data-tab="search">Archive Search</button>
       <button data-tab="leads">Leads &amp; GHL</button>
@@ -249,24 +248,37 @@ uv run downwinders leads from-obituary &lt;obit_id&gt; --push</div>
     </div>
   </section>
 
-  <!-- PEOPLE -->
+  <!-- PEOPLE (Unified: 1950s Timelines + Obituaries + Conditions) -->
   <section id="tab-people" class="tab">
     <div class="card">
       <div class="toolbar">
-        <input id="p-search" type="text" class="search-input" placeholder="Search name, street address, town, or household member…" />
+        <input id="p-search" type="text" class="search-input" placeholder="Search name, place, street, condition (e.g. lymphoma), or survivor…" />
         <select id="p-state"><option value="all">All states</option></select>
         <select id="p-place"><option value="all">All places</option></select>
         <button class="btn primary" onclick="loadPeople(0)">Search</button>
+        <button class="btn" onclick="togglePasteObit()">+ Paste Obituary</button>
       </div>
       <div class="flex-between">
-        <div class="pills" id="strength-pills">
-          <button class="pill active" data-strength="strong">Strong</button>
-          <button class="pill" data-strength="moderate">Moderate</button>
-          <button class="pill" data-strength="weak">Weak</button>
-          <button class="pill" data-strength="context">Context</button>
-          <button class="pill" data-strength="all">All</button>
+        <div class="pills" id="clue-pills">
+          <button class="pill active" data-clue="all">All</button>
+          <button class="pill" data-clue="cancer">Cancer / Condition</button>
+          <button class="pill" data-clue="strong">Strong 1951–62</button>
+          <button class="pill" data-clue="obituary">Has Obituary</button>
+          <button class="pill" data-clue="matched">Directory + Obituary</button>
         </div>
         <div id="p-count" class="small muted"></div>
+      </div>
+
+      <div id="paste-obit-box" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <div class="toolbar">
+          <input id="po-name" type="text" placeholder="Person name (e.g. Mary (Smith) Jones)" />
+          <input id="po-url" type="url" class="search-input" placeholder="Obituary URL (optional)" />
+          <input id="po-state" type="text" placeholder="State (UT/AZ)" style="width:110px;" />
+        </div>
+        <textarea id="po-text" rows="4" style="width:100%;" placeholder="Paste obituary text here — auto-extracts cancer mentions, dates, places, survivors, and links to existing 1950s people…"></textarea>
+        <div style="margin-top:8px; text-align:right;">
+          <button class="btn primary" onclick="submitPasteObit()">Analyze &amp; Attach to People</button>
+        </div>
       </div>
     </div>
 
@@ -275,82 +287,17 @@ uv run downwinders leads from-obituary &lt;obit_id&gt; --push</div>
         <thead>
           <tr>
             <th class="sortable" data-sort="name">Name</th>
-            <th class="sortable" data-sort="place">Place</th>
+            <th class="sortable" data-sort="place">Places</th>
             <th class="sortable" data-sort="years">Years</th>
-            <th class="sortable" data-sort="editions">Editions (1951–62)</th>
-            <th class="sortable" data-sort="strength">Strength</th>
-            <th>Status</th>
+            <th class="sortable" data-sort="sources">Sources</th>
+            <th class="sortable" data-sort="clues">Clues</th>
+            <th class="sortable" data-sort="status">Status</th>
           </tr>
         </thead>
         <tbody id="people-tbody"></tbody>
       </table>
     </div>
     <div class="flex-between mt-1" id="p-pager"></div>
-  </section>
-
-  <!-- OBITUARIES -->
-  <section id="tab-obits" class="tab">
-    <div class="card">
-      <div class="flex-between">
-        <div>
-          <h2 style="margin:0;">Obituaries — Cancer &amp; 1950s Archive Cross-Match</h2>
-          <div class="small muted">Scrapes obituaries, flags RECA cancers vs. donation mentions, extracts survivors, and matches names (including maiden names) against your 1950s directories &amp; yearbooks.</div>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn sm" onclick="rematchObits()">Re-match Archive</button>
-          <button class="btn sm primary" onclick="togglePasteObit()">+ Paste Obituary</button>
-        </div>
-      </div>
-
-      <div class="toolbar mt-2">
-        <input id="ob-url" type="url" class="search-input" placeholder="Paste any obituary URL, funeral home sitemap.xml, RSS feed, or obituary listing page…" />
-        <label class="small"><input id="ob-crawl" type="checkbox" checked /> Crawl links</label>
-        <input id="ob-max" type="text" value="20" style="width:64px;" title="Max obituaries" />
-        <button class="btn primary" onclick="scrapeObitUrl()">Scrape Now</button>
-      </div>
-      <div id="ob-presets" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"></div>
-
-      <div id="paste-obit-box" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-        <div class="toolbar">
-          <input id="po-name" type="text" placeholder="Deceased name (e.g. Mary (Smith) Jones)" />
-          <input id="po-url" type="url" class="search-input" placeholder="Source URL (optional)" />
-          <input id="po-state" type="text" placeholder="State (UT/AZ)" style="width:110px;" />
-        </div>
-        <textarea id="po-text" rows="5" style="width:100%;" placeholder="Paste obituary text here…"></textarea>
-        <div style="margin-top:8px; text-align:right;">
-          <button class="btn primary" onclick="submitPasteObit()">Analyze &amp; Save Obituary</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card mt-2">
-      <div class="toolbar">
-        <input id="ob-search" type="text" class="search-input" placeholder="Search obituaries by name, cancer type, town, or survivor…" />
-        <div class="pills" id="ob-filter-pills">
-          <button class="pill active" data-filter="all">All</button>
-          <button class="pill" data-filter="cancer">Cancer Mentions</button>
-          <button class="pill" data-filter="matched">Matched to Archive</button>
-          <button class="pill" data-filter="high">High Priority</button>
-        </div>
-        <button class="btn" onclick="loadObits()">Refresh</button>
-      </div>
-      <div id="ob-count" class="small muted"></div>
-    </div>
-
-    <div class="card mt-2" style="padding:0; overflow:hidden;">
-      <table>
-        <thead>
-          <tr>
-            <th>Person</th>
-            <th>Places</th>
-            <th>Cancer</th>
-            <th>1950s Archive Match</th>
-            <th>Priority</th>
-          </tr>
-        </thead>
-        <tbody id="obits-tbody"></tbody>
-      </table>
-    </div>
   </section>
 
   <!-- SOURCES -->
@@ -403,6 +350,23 @@ uv run downwinders leads from-obituary &lt;obit_id&gt; --push</div>
         </thead>
         <tbody id="sources-tbody"></tbody>
       </table>
+    </div>
+
+    <div class="card mt-2">
+      <div class="flex-between">
+        <div>
+          <h2 style="margin:0;">Regional Obituary Feeds &amp; Scraper</h2>
+          <div class="small muted">Scraped obituaries automatically enrich matching people (or create new people with cancer/survivor clues) in the <b>People</b> tab.</div>
+        </div>
+        <button class="btn sm" onclick="rematchObits()">Re-match Obituaries to Archive</button>
+      </div>
+      <div class="toolbar mt-2">
+        <input id="ob-url" type="url" class="search-input" placeholder="Paste any obituary URL, funeral home sitemap.xml, RSS feed, or obituary listing page…" />
+        <label class="small"><input id="ob-crawl" type="checkbox" checked /> Crawl links</label>
+        <input id="ob-max" type="text" value="20" style="width:64px;" title="Max obituaries" />
+        <button class="btn primary" onclick="scrapeObitUrl()">Scrape Obituaries</button>
+      </div>
+      <div id="ob-presets" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"></div>
     </div>
   </section>
 
@@ -471,8 +435,7 @@ uv run downwinders leads from-obituary &lt;obit_id&gt; --push</div>
 <script>
 const state = {
   tab: "overview",
-  people: { strength: "strong", sort: "strength", order: "desc", offset: 0, limit: 100, expanded: null },
-  obits: { filter: "all" },
+  people: { clue: "all", sort: "clues", order: "desc", offset: 0, limit: 100, expanded: null },
   leadStage: "all",
   stats: null,
 };
@@ -502,7 +465,6 @@ function switchTab(tab) {
   document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
   if (tab === "overview") loadOverview();
   if (tab === "people") loadPeople(state.people.offset);
-  if (tab === "obits") loadObits();
   if (tab === "sources") loadSources();
   if (tab === "leads") loadLeads();
 }
@@ -610,10 +572,10 @@ async function loadOverview() {
   }
 }
 
-// ---------------- PEOPLE
-document.querySelectorAll("#strength-pills button").forEach(b => b.addEventListener("click", () => {
-  state.people.strength = b.dataset.strength;
-  document.querySelectorAll("#strength-pills button").forEach(x => x.classList.toggle("active", x === b));
+// ---------------- PEOPLE (Unified: Timelines + Obituaries + Conditions)
+document.querySelectorAll("#clue-pills button").forEach(b => b.addEventListener("click", () => {
+  state.people.clue = b.dataset.clue;
+  document.querySelectorAll("#clue-pills button").forEach(x => x.classList.toggle("active", x === b));
   loadPeople(0);
 }));
 document.getElementById("p-search").addEventListener("keydown", e => { if (e.key === "Enter") loadPeople(0); });
@@ -626,11 +588,41 @@ document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("clic
   loadPeople(0);
 }));
 
+function togglePasteObit() {
+  const el = document.getElementById("paste-obit-box");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+function clueBadge(c) {
+  const map = { cancer: "error", match: "strong", timeline: "strong", death: "catalog", survivors: "moderate", note: "context" };
+  return `<span class="badge ${map[c.kind] || "context"}" style="margin:2px 4px 2px 0;">${esc(c.label)}</span>`;
+}
+
+function formatYears(p) {
+  const parts = [];
+  if (p.has_timeline && p.first_date) {
+    parts.push(`${p.first_date.slice(0,4)}–${(p.last_date || p.first_date).slice(0,4)}`);
+  }
+  if (p.birth_year || p.death_year) {
+    parts.push(`b.${p.birth_year || "?"}–d.${p.death_year || "?"}`);
+  }
+  return parts.join(" · ") || "—";
+}
+
+function formatSourcesCell(p) {
+  const srcs = p.sources || [];
+  if (!srcs.length) return `<span class="small muted">—</span>`;
+  return srcs.slice(0, 2).map(s => {
+    const label = s.kind === "obituary" ? `Obituary (${s.title})` : `${s.title} (${s.count})`;
+    return `<div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;" title="${esc(label)}">${esc(label)}</div>`;
+  }).join("") + (srcs.length > 2 ? `<div class="small muted">+${srcs.length - 2} more</div>` : "");
+}
+
 async function loadPeople(offset = 0) {
   state.people.offset = offset;
   const params = new URLSearchParams({
     q: document.getElementById("p-search").value.trim(),
-    strength: state.people.strength,
+    clue: state.people.clue,
     state: document.getElementById("p-state").value,
     place: document.getElementById("p-place").value,
     sort: state.people.sort,
@@ -642,22 +634,30 @@ async function loadPeople(offset = 0) {
   document.getElementById("p-count").textContent = `Showing ${res.items.length} of ${res.total.toLocaleString()} people`;
   const tbody = document.getElementById("people-tbody");
   if (!res.items.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">No matching people timelines.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">No matching people.</td></tr>`;
   } else {
-    tbody.innerHTML = res.items.map(p => `
-      <tr class="data-row" data-key="${esc(p.person_key)}" onclick="togglePerson('${esc(p.person_key)}')">
-        <td>
-          <strong>${esc(p.name)}</strong>
-          <div class="small muted">${esc((p.addresses || []).slice(0, 2).join(" · "))}</div>
-        </td>
-        <td>${esc((p.places || []).join(", "))}, ${esc(p.state)}</td>
-        <td class="mono">${esc(p.first_date.slice(0,4))}–${esc(p.last_date.slice(0,4))}</td>
-        <td>${p.editions} <span class="muted small">(${p.covered_editions} in 1951–62)</span></td>
-        <td><span class="badge ${esc(p.strength)}">${esc(p.strength)}</span></td>
-        <td>${p.lead_stage ? `<span class="badge imported">${esc(p.lead_stage)}</span>` : `<span class="small muted">—</span>`}</td>
-      </tr>
-      <tr class="detail-row" id="detail-${esc(p.person_key)}" style="display:none;"><td colspan="6"></td></tr>
-    `).join("");
+    tbody.innerHTML = res.items.map(p => {
+      const places = (p.places || []).slice(0, 2).join(", ") + (p.state ? `, ${p.state}` : "");
+      const sub = (p.addresses || []).slice(0, 2).join(" · ");
+      const cluesHtml = (p.clues || []).slice(0, 3).map(clueBadge).join("") || `<span class="badge context">${esc(p.strength)}</span>`;
+      const statusHtml = p.lead_stage
+        ? `<span class="badge imported">${esc(p.lead_stage)}</span>`
+        : `<span class="small muted">Unworked</span>`;
+      return `
+        <tr class="data-row" data-key="${esc(p.person_key)}" onclick="togglePerson('${esc(p.person_key)}')">
+          <td>
+            <strong>${esc(p.name)}</strong>
+            ${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}
+          </td>
+          <td class="small">${esc(places || "—")}</td>
+          <td class="mono small">${esc(formatYears(p))}</td>
+          <td>${formatSourcesCell(p)}</td>
+          <td>${cluesHtml}</td>
+          <td>${statusHtml}</td>
+        </tr>
+        <tr class="detail-row" id="detail-${esc(p.person_key)}" style="display:none;"><td colspan="6"></td></tr>
+      `;
+    }).join("");
   }
 
   const pager = document.getElementById("p-pager");
@@ -679,28 +679,39 @@ async function togglePerson(pkey) {
   document.querySelectorAll("tr.detail-row").forEach(r => r.style.display = "none");
   if (open) return;
   row.style.display = "table-row";
-  row.firstElementChild.innerHTML = `<div class="small muted">Loading timeline…</div>`;
+  row.firstElementChild.innerHTML = `<div class="small muted">Loading dossier…</div>`;
   const p = await api(`/api/person/${encodeURIComponent(pkey)}`);
+
   const srcHtml = (p.sources || []).map(s =>
-    `<a href="${esc(s.url)}" target="_blank" rel="noopener" class="badge catalog" style="margin-right:6px;">${esc(s.title)} · ${s.count} listing${s.count === 1 ? "" : "s"} ↗</a>`
+    s.url
+      ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" class="badge catalog" style="margin:2px 6px 2px 0;">${esc(s.title)}${s.count > 1 ? ` · ${s.count}` : ""} ↗</a>`
+      : `<span class="badge catalog" style="margin:2px 6px 2px 0;">${esc(s.title)}</span>`
   ).join("");
-  row.firstElementChild.innerHTML = `
-    <div class="flex-between">
-      <div>
-        <strong>${esc(p.name)}</strong> · <span class="small muted">${esc(p.basis)}</span>
-        <div class="mt-1">${srcHtml}</div>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn sm primary" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', false)">
-          ${p.lead_id ? "View Lead" : "Create Lead"}
-        </button>
-        <button class="btn sm accent" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', true)">
-          Create &amp; Push to GHL
-        </button>
-      </div>
+
+  const condsHtml = (p.conditions || []).length ? `
+    <div class="timeline-item mt-1" style="border-color:#fecaca;background:#fef2f2;">
+      <strong>Conditions &amp; Cancer Clues</strong>
+      ${p.conditions.map(c => `<div class="small mt-1"><span class="badge ${c.direct ? "error" : "context"}">${esc(c.term)} · ${esc(c.source || "record")}</span> ${esc(c.quote || "")}</div>`).join("")}
     </div>
+  ` : "";
+
+  const obitHtml = p.obituary ? `
+    <div class="timeline-item mt-1" style="border-color:#bfdbfe;background:#eff6ff;">
+      <div class="flex-between">
+        <strong>Death &amp; Obituary ${p.birth_year || p.death_year ? `(${p.birth_year || "?"}–${p.death_year || "?"})` : ""}</strong>
+        ${p.obituary.url ? `<a class="btn sm" href="${esc(p.obituary.url)}" target="_blank" rel="noopener">Original Obituary ↗</a>` : ""}
+      </div>
+      ${(p.survivors || []).length ? `<div class="small mt-1"><strong>Survivors:</strong> ${esc(p.survivors.join(" "))}</div>` : ""}
+      <details class="mt-1">
+        <summary class="small muted" style="cursor:pointer;">Read full obituary text</summary>
+        <div class="mono mt-1" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#fff;padding:10px;border:1px solid var(--border);border-radius:6px;">${esc(p.obituary.full_text)}</div>
+      </details>
+    </div>
+  ` : "";
+
+  const timelineHtml = (p.listings || []).length ? `
     <div class="timeline-list">
-      ${(p.listings || []).map(l => `
+      ${p.listings.map(l => `
         <div class="timeline-item">
           <div class="flex-between">
             <div>
@@ -718,7 +729,43 @@ async function togglePerson(pkey) {
         </div>
       `).join("")}
     </div>
+  ` : "";
+
+  row.firstElementChild.innerHTML = `
+    <div class="flex-between">
+      <div>
+        <strong>${esc(p.name)}</strong> · <span class="small muted">${esc(p.basis)}</span>
+        <div class="mt-1">${srcHtml}</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn sm" onclick="event.stopPropagation(); promptAddCondition('${esc(pkey)}')">+ Add Condition</button>
+        <button class="btn sm primary" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', false)">
+          ${p.lead_id ? "Lead Created" : "Create Lead"}
+        </button>
+        <button class="btn sm accent" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', true)">
+          Create &amp; Push to GHL
+        </button>
+      </div>
+    </div>
+    ${condsHtml}
+    ${obitHtml}
+    ${timelineHtml}
   `;
+}
+
+async function promptAddCondition(pkey) {
+  const term = prompt("Condition (e.g. Thyroid cancer, Leukemia, Lymphoma):");
+  if (!term || !term.trim()) return;
+  const quote = prompt("Optional source note or quote:") || "";
+  try {
+    await api("/api/person/condition", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ person_key: pkey, term: term.trim(), quote: quote.trim(), source: "manual" }),
+    });
+    toast(`Attached condition "${term.trim()}"`);
+    loadPeople(state.people.offset);
+  } catch (err) { toast("Error: " + err.message); }
 }
 
 async function createLeadFromPerson(pkey, pushGhl) {
@@ -735,128 +782,6 @@ async function createLeadFromPerson(pkey, pushGhl) {
   }
 }
 
-// ---------------- OBITUARIES
-document.querySelectorAll("#ob-filter-pills button").forEach(b => b.addEventListener("click", () => {
-  state.obits.filter = b.dataset.filter;
-  document.querySelectorAll("#ob-filter-pills button").forEach(x => x.classList.toggle("active", x === b));
-  loadObits();
-}));
-document.getElementById("ob-search").addEventListener("keydown", e => { if (e.key === "Enter") loadObits(); });
-
-function togglePasteObit() {
-  const el = document.getElementById("paste-obit-box");
-  el.style.display = el.style.display === "none" ? "block" : "none";
-}
-
-async function loadObits() {
-  const params = new URLSearchParams({ q: document.getElementById("ob-search").value.trim(), limit: "120" });
-  if (state.obits.filter === "cancer") params.set("cancer", "1");
-  if (state.obits.filter === "matched") params.set("matched", "1");
-  if (state.obits.filter === "high") params.set("priority", "high");
-  const res = await api(`/api/obits?${params}`);
-
-  document.getElementById("ob-presets").innerHTML = (res.sources || []).map(s =>
-    `<button class="btn sm" onclick="scrapeObitPreset('${esc(s.key)}')">Scrape ${esc(s.name)}</button>`
-  ).join("");
-
-  document.getElementById("ob-count").textContent = `Showing ${res.items.length} obituaries`;
-  const tbody = document.getElementById("obits-tbody");
-  if (!res.items.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center;padding:28px;">No obituaries yet. Click a regional source above, paste a URL, or run <code>uv run downwinders obits scrape</code>.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = res.items.map(o => {
-    const cancerTerms = [...new Set((o.cancer_mentions || []).filter(m => m.direct).flatMap(m => m.terms))];
-    const cancerHtml = o.cancer_direct
-      ? `<span class="badge error">${esc(cancerTerms.slice(0, 2).join(", ") || "Cancer")}</span>`
-      : ((o.cancer_mentions || []).length ? `<span class="badge context">Donation mention</span>` : `<span class="small muted">—</span>`);
-    const matchHtml = o.match_count > 0
-      ? `<span class="badge strong">${o.match_count} match${o.match_count === 1 ? "" : "es"}</span>`
-      : `<span class="small muted">—</span>`;
-    const prioClass = o.priority === "high" ? "strong" : (o.priority === "medium" ? "moderate" : "context");
-    const years = (o.birth_year || o.death_year) ? `${o.birth_year || "?"}–${o.death_year || "?"}` : (o.age ? `Age ${o.age}` : "");
-    return `
-      <tr class="data-row" onclick="toggleObit('${esc(o.id)}')">
-        <td>
-          <strong>${esc(o.name)}</strong>
-          <div class="small muted">${esc([years, o.source_name].filter(Boolean).join(" · "))}</div>
-        </td>
-        <td class="small">${esc((o.locations || []).slice(0, 3).join(" · ") || "—")}</td>
-        <td>${cancerHtml}</td>
-        <td>${matchHtml}</td>
-        <td><span class="badge ${prioClass}">${esc(o.priority)}</span></td>
-      </tr>
-      <tr class="detail-row" id="obit-detail-${esc(o.id)}" style="display:none;"><td colspan="5"></td></tr>
-    `;
-  }).join("");
-}
-
-async function toggleObit(id) {
-  const row = document.getElementById("obit-detail-" + id);
-  if (!row) return;
-  const open = row.style.display !== "none";
-  document.querySelectorAll("#obits-tbody tr.detail-row").forEach(r => r.style.display = "none");
-  if (open) return;
-  row.style.display = "table-row";
-  row.firstElementChild.innerHTML = `<div class="small muted">Loading obituary…</div>`;
-  const o = await api(`/api/obits/${encodeURIComponent(id)}`);
-  row.firstElementChild.innerHTML = `
-    <div class="flex-between">
-      <div>
-        <strong>${esc(o.name)}</strong>
-        ${o.url ? `· <a href="${esc(o.url)}" target="_blank" rel="noopener">Original Obituary ↗</a>` : ""}
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button class="btn sm primary" onclick="event.stopPropagation(); createLeadFromObit('${esc(o.id)}', false)">Create Lead</button>
-        <button class="btn sm accent" onclick="event.stopPropagation(); createLeadFromObit('${esc(o.id)}', true)">Create &amp; Push to GHL</button>
-      </div>
-    </div>
-    ${(o.cancer_mentions || []).length ? `
-      <div class="timeline-item mt-1" style="border-color:#fecaca;background:#fef2f2;">
-        <strong>Cancer Mentions</strong>
-        ${o.cancer_mentions.map(m => `<div class="small mt-1"><span class="badge ${m.direct ? "error" : "context"}">${esc(m.terms.join(", "))}${m.direct ? "" : " (donation)"}</span> ${esc(m.sentence)}</div>`).join("")}
-      </div>
-    ` : ""}
-    ${(o.matched_people || []).length || (o.matched_docs || []).length ? `
-      <div class="timeline-item mt-1" style="border-color:#bbf7d0;background:#f0fdf4;">
-        <strong>1950s Archive Matches</strong>
-        ${(o.matched_people || []).map(mp => `<div class="small mt-1"><span class="badge strong">${esc(mp.strength)}</span> <strong>${esc(mp.name)}</strong> · ${esc(mp.places.join(", "))}, ${esc(mp.state)} (${esc(mp.years)}) — ${esc(mp.basis)}</div>`).join("")}
-        ${(o.matched_docs || []).map(md => `<div class="small mt-1"><span class="badge catalog">${esc(md.source_title)} p.${md.page}</span> ${esc(md.snippet)} ${md.url ? `<a href="${esc(md.url)}" target="_blank" rel="noopener">PDF ↗</a>` : ""}</div>`).join("")}
-      </div>
-    ` : ""}
-    ${(o.survivors || []).length ? `
-      <div class="timeline-item mt-1">
-        <strong>Survivors Mentioned</strong>
-        ${o.survivors.map(s => `<div class="small mt-1">${esc(s)}</div>`).join("")}
-      </div>
-    ` : ""}
-    <details class="mt-1">
-      <summary class="small muted" style="cursor:pointer;">Read full obituary text</summary>
-      <div class="mono mt-1" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:#fff;padding:10px;border:1px solid var(--border);border-radius:6px;">${esc(o.full_text)}</div>
-    </details>
-  `;
-}
-
-async function scrapeObitUrl() {
-  const target = document.getElementById("ob-url").value.trim();
-  if (!target) return toast("Enter a URL first");
-  await api("/api/obits/scrape", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target, crawl: document.getElementById("ob-crawl").checked, max: Number(document.getElementById("ob-max").value) || 20 }),
-  });
-  toast("Started scraping obituaries in background — click Refresh in a few seconds");
-}
-
-async function scrapeObitPreset(key) {
-  await api("/api/obits/scrape", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target: key, crawl: true, max: Number(document.getElementById("ob-max").value) || 20 }),
-  });
-  toast(`Started scraping ${key} in background — click Refresh in ~10s`);
-}
-
 async function submitPasteObit() {
   try {
     const res = await api("/api/obits/ingest", {
@@ -869,33 +794,47 @@ async function submitPasteObit() {
         text: document.getElementById("po-text").value,
       }),
     });
-    toast(`Saved ${res.item.name} (${res.item.priority} priority)`);
+    toast(`Saved ${res.item.name} and linked into People`);
     document.getElementById("po-text").value = "";
     togglePasteObit();
-    loadObits();
+    loadPeople(0);
   } catch (err) { toast("Error: " + err.message); }
+}
+
+async function scrapeObitUrl() {
+  const target = document.getElementById("ob-url").value.trim();
+  if (!target) return toast("Enter a URL first");
+  await api("/api/obits/scrape", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target, crawl: document.getElementById("ob-crawl").checked, max: Number(document.getElementById("ob-max").value) || 20 }),
+  });
+  toast("Started scraping obituaries in background — results appear in People automatically");
+}
+
+async function scrapeObitPreset(key) {
+  await api("/api/obits/scrape", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: key, crawl: true, max: Number(document.getElementById("ob-max").value) || 20 }),
+  });
+  toast(`Started scraping ${key} in background — check Overview → Recent Jobs`);
 }
 
 async function rematchObits() {
   const res = await api("/api/obits/rematch", { method: "POST" });
-  toast(`Re-matched ${res.total} obituaries (${res.matched} archive matches, ${res.high_priority} high priority)`);
-  loadObits();
-}
-
-async function createLeadFromObit(id, pushGhl) {
-  try {
-    const res = await api("/api/leads/from-obituary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ obit_id: id, stage: "Ready", push_ghl: pushGhl }),
-    });
-    toast(pushGhl ? `Pushed ${res.lead.contact} to GHL!` : `Lead created: ${res.lead.contact}`);
-  } catch (err) { toast("Error: " + err.message); }
+  toast(`Re-matched ${res.total} obituaries (${res.matched} archive matches)`);
 }
 
 // ---------------- SOURCES
 async function loadSources() {
-  const { sources } = await api("/api/sources");
+  const [{ sources }, obData] = await Promise.all([api("/api/sources"), api("/api/obits?limit=1")]);
+  const presets = document.getElementById("ob-presets");
+  if (presets) {
+    presets.innerHTML = (obData.sources || []).map(s =>
+      `<button class="btn sm" onclick="scrapeObitPreset('${esc(s.key)}')">Scrape ${esc(s.name)}</button>`
+    ).join("");
+  }
   const sSel = document.getElementById("s-source");
   sSel.innerHTML = `<option value="">All sources</option>` +
     sources.filter(s => s.status === "imported").map(s => `<option value="${esc(s.key)}">${esc(s.title)} (${s.page_count}p)</option>`).join("");

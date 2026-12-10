@@ -179,9 +179,10 @@ def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
                         conn,
                         query=q1("q"),
                         strength=q1("strength", "all"),
+                        clue=q1("clue", "all"),
                         state=q1("state", "all"),
                         place=q1("place", "all"),
-                        sort=q1("sort", "strength"),
+                        sort=q1("sort", "clues"),
                         order=q1("order", "desc"),
                         limit=min(250, max(1, int(q1("limit", "100")))),
                         offset=max(0, int(q1("offset", "0"))),
@@ -373,6 +374,22 @@ def make_handler(db_path: Path | None, auth: tuple[str, str] | None = None):
 
                 if path == "/api/obits/rematch":
                     self._send_json(obituaries.rematch_all(conn))
+                    return
+
+                if path == "/api/person/condition":
+                    pkey = (body.get("person_key") or "").strip()
+                    term = (body.get("term") or "").strip()
+                    if not pkey or not term:
+                        self._send_json({"error": "person_key and term required"}, 400)
+                        return
+                    person = db.add_person_condition(
+                        conn,
+                        person_key=pkey,
+                        term=term,
+                        quote=body.get("quote", ""),
+                        source=body.get("source", "manual"),
+                    )
+                    self._send_json({"ok": True, "person": person})
                     return
 
                 if path == "/api/leads/create":

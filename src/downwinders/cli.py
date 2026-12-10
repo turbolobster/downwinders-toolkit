@@ -90,17 +90,21 @@ def main(argv: list[str] | None = None) -> None:
     p_page.add_argument("doc_key")
 
     # people
-    p_people = sub.add_parser("people", help="Search or browse grouped residence timelines")
+    p_people = sub.add_parser("people", help="Search or browse unified people records (timelines + obituaries + conditions)")
     p_people.add_argument("--query", "-q", default="")
-    p_people.add_argument("--strength", default="all", choices=["all", "strong", "moderate", "weak", "context"])
+    p_people.add_argument("--clue", default="all", choices=["all", "cancer", "strong", "obituary", "matched"])
+    p_people.add_argument("--strength", default="all", choices=["all", "strong", "moderate", "weak", "context", "obituary"])
     p_people.add_argument("--state", default="all")
     p_people.add_argument("--place", default="all")
-    p_people.add_argument("--sort", default="strength", choices=["strength", "name", "place", "years", "editions", "span"])
+    p_people.add_argument("--sort", default="clues", choices=["clues", "strength", "name", "place", "years", "sources", "editions", "span", "status"])
     p_people.add_argument("--limit", type=int, default=30)
 
     # person
-    p_person = sub.add_parser("person", help="Show one person's full cited residence timeline")
+    p_person = sub.add_parser("person", help="Show one person's unified dossier (timeline, obituary, conditions, survivors)")
     p_person.add_argument("person_key")
+    p_person.add_argument("--add-condition", default="", help="Attach a medical condition (e.g. 'Thyroid cancer')")
+    p_person.add_argument("--quote", default="", help="Source quote for the attached condition")
+    p_person.add_argument("--condition-source", default="manual", help="Source label for the condition")
 
     # leads
     p_leads = sub.add_parser("leads", help="Create, inspect, and update research leads")
@@ -307,6 +311,7 @@ def main(argv: list[str] | None = None) -> None:
                 conn,
                 query=args.query,
                 strength=args.strength,
+                clue=args.clue,
                 state=args.state,
                 place=args.place,
                 sort=args.sort,
@@ -317,22 +322,33 @@ def main(argv: list[str] | None = None) -> None:
             else:
                 print(f"Showing {len(res['items'])} of {res['total']:,} people:")
                 for p in res["items"]:
-                    places = ", ".join(p["places"])
-                    print(
-                        f"  [{p['strength']:8}] {p['name']:28} | {places}, {p['state']} | "
-                        f"{p['first_date'][:4]}–{p['last_date'][:4]} ({p['covered_editions']} cov) | {p['person_key']}"
-                    )
+                    places = ", ".join(p["places"][:2])
+                    clues = ", ".join(c["label"] for c in p.get("clues", [])[:2]) or p["strength"]
+                    y1 = (p["first_date"][:4] if p["first_date"] else str(p.get("birth_year") or "?"))
+                    y2 = (p["last_date"][:4] if p["last_date"] else str(p.get("death_year") or "?"))
+                    print(f"  {p['name']:28} | {places}, {p['state']:2} | {y1}–{y2} | {clues} | {p['person_key']}")
             return
 
         if args.cmd == "person":
-            person = db.get_person(conn, args.person_key)
+            if args.add_condition:
+                person = db.add_person_condition(
+                    conn, args.person_key, term=args.add_condition, quote=args.quote, source=args.condition_source
+                )
+            else:
+                person = db.get_person(conn, args.person_key)
             if not person:
                 raise SystemExit(f"Person not found: {args.person_key}")
             if args.json:
                 _print(person, True)
             else:
-                print(f"{person['name']} ({person['strength']} — {person['basis']})")
+                print(f"{person['name']} ({', '.join(c['label'] for c in person.get('clues', [])) or person['basis']})")
                 print(f"Places: {', '.join(person['places'])}, {person['state']} | Key: {person['person_key']}")
+                if person.get("conditions"):
+                    print("Conditions:")
+                    for c in person["conditions"]:
+                        print(f"  * {c['term']} ({c.get('source', '')}): {c.get('quote', '')}")
+                if person.get("survivors"):
+                    print("Survivors:", " | ".join(person["survivors"]))
                 for l in person["listings"]:
                     print(f"  • {l['edition']} (p.{l['page']}) — {l['line']}")
                     if l.get("page_url"):

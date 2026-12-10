@@ -42,16 +42,23 @@ uv run downwinders ingest /path/to/downloaded.pdf \
 ```
 Supported local formats: `.pdf` (embedded text + optional `tesseract` OCR), `.txt`, `.md`, `.html`, `.json`.
 
-### 4. Search pages & browse linked people timelines
+### 4. Search pages & browse unified People records (timelines + obituaries + conditions)
 ```bash
-# Browse strongest multi-year timelines (2+ editions in 1951–1962 spanning >= 12 months)
-uv run downwinders people --strength strong --limit 25 --json
+# Browse top people ranked by clues (cancer mentions, obituary matches, strong 1951–62 timelines)
+uv run downwinders people --limit 25 --json
+uv run downwinders people --clue cancer --json
+uv run downwinders people --clue strong --limit 25 --json
+uv run downwinders people --clue obituary --json
+uv run downwinders people --clue matched --json
 
-# Search people by surname, street, town, or household member
+# Search people by surname, street, town, condition (e.g. lymphoma), or survivor
 uv run downwinders people --query "Garcia" --state AZ --json
 
-# Inspect full timeline with exact directory lines and original PDF page links
+# Inspect full unified dossier (1950s timeline, obituary, conditions, survivors)
 uv run downwinders person AZ:nackard:fred --json
+
+# Attach a medical condition or cancer clue directly to any person
+uv run downwinders person AZ:nackard:fred --add-condition "Thyroid cancer" --quote "Mentioned in family obituary" --condition-source obituary --json
 
 # Full-text search across ALL indexed pages (including yearbooks, newspapers, commencements)
 uv run downwinders search "St. George" --limit 20 --json
