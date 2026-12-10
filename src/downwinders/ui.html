@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Downwinders Research Toolkit</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface-2: #f1efe9;
+    --border: #e3dfd5;
+    --text: #1b1a17;
+    --muted: #656056;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --strong: #15803d;
+    --strong-bg: #dcfce7;
+    --moderate: #a16207;
+    --moderate-bg: #fef9c3;
+    --weak: #9a3412;
+    --weak-bg: #ffedd5;
+    --context: #52525b;
+    --context-bg: #f4f4f5;
+    --danger: #b91c1c;
+    --danger-bg: #fee2e2;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 1280px; margin: 0 auto; padding: 0 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    min-height: 58px; flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 99px; background: var(--strong);
+    box-shadow: 0 0 0 3px var(--strong-bg);
+  }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button {
+    border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-weight: 500; font-size: 14px;
+    padding: 8px 13px; border-radius: 8px; cursor: pointer;
+    transition: background .12s, color .12s;
+  }
+  nav button:hover { background: var(--surface-2); color: var(--text); }
+  nav button.active { background: var(--text); color: #fff; }
+  .ghl-pill {
+    font-size: 12px; padding: 4px 10px; border-radius: 99px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+  }
+  .ghl-pill.ok { background: var(--strong-bg); color: var(--strong); border-color: #bbf7d0; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 64px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px;
+  }
+  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .kpi-value { font-size: 30px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; }
+  .kpi-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  .bar {
+    display: flex; height: 12px; border-radius: 99px; overflow: hidden;
+    background: var(--surface-2); margin: 12px 0;
+  }
+  .bar > div { height: 100%; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
+  }
+  input[type="text"], input[type="url"], select, textarea {
+    font: inherit; font-size: 14px; padding: 8px 11px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text);
+  }
+  input[type="text"]:focus, select:focus, textarea:focus {
+    outline: 2px solid #93c5fd; border-color: var(--accent);
+  }
+  .search-input { flex: 1; min-width: 240px; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font: inherit; font-size: 13px; font-weight: 600;
+    padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .btn.primary:hover { background: #33312b; }
+  .btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.accent:hover { background: #1e40af; }
+  .btn.sm { padding: 5px 9px; font-size: 12px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 99px; cursor: pointer;
+  }
+  .pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .03em; padding: 2px 8px; border-radius: 99px;
+  }
+  .badge.strong { background: var(--strong-bg); color: var(--strong); }
+  .badge.moderate { background: var(--moderate-bg); color: var(--moderate); }
+  .badge.weak { background: var(--weak-bg); color: var(--weak); }
+  .badge.context { background: var(--context-bg); color: var(--context); }
+  .badge.imported { background: var(--strong-bg); color: var(--strong); }
+  .badge.catalog { background: var(--accent-soft); color: var(--accent); }
+  .badge.running { background: var(--moderate-bg); color: var(--moderate); }
+  .badge.error { background: var(--danger-bg); color: var(--danger); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+    font-weight: 600; background: var(--surface-2); user-select: none;
+  }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--text); }
+  tr.data-row { cursor: pointer; transition: background .08s; }
+  tr.data-row:hover { background: #faf9f5; }
+  tr.detail-row td { background: #fbfaf7; padding: 16px 20px; }
+
+  .timeline-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .timeline-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .code-box {
+    background: #1b1a17; color: #f3f2ee; font-family: var(--mono); font-size: 12.5px;
+    padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .mt-1 { margin-top: 8px; }
+  .mt-2 { margin-top: 16px; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  mark { background: #fef08a; padding: 0 2px; border-radius: 3px; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 12px; max-width: 860px; width: 100%;
+    max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+  .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 18px; overflow-y: auto; white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 60;
+    background: var(--text); color: #fff; padding: 10px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    display: none;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      Downwinders Research Toolkit
+    </div>
+    <nav id="nav">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="people">People Timelines</button>
+      <button data-tab="sources">Sources &amp; Catalog</button>
+      <button data-tab="search">Archive Search</button>
+      <button data-tab="leads">Leads &amp; GHL</button>
+    </nav>
+    <div id="ghl-pill" class="ghl-pill">GHL: Checking…</div>
+  </div>
+</header>
+
+<main>
+  <!-- OVERVIEW -->
+  <section id="tab-overview" class="tab active">
+    <div class="grid-4" id="kpi-grid"></div>
+
+    <div class="grid-2 mt-2">
+      <div class="card">
+        <h2>Coverage by State</h2>
+        <div id="state-coverage"></div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between">
+          <h2>People Strength Breakdown</h2>
+          <button class="btn sm" onclick="switchTab('people')">Browse People →</button>
+        </div>
+        <div id="strength-breakdown"></div>
+        <div class="mt-2">
+          <h3>Grok Bot Quick Commands</h3>
+          <div class="code-box">uv run downwinders stats
+uv run downwinders people --strength strong --limit 25 --json
+uv run downwinders scrape loc-flagstaff-1954-1960 --extract
+uv run downwinders leads from-person AZ:nackard:fred --push</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-2">
+      <div class="flex-between">
+        <h2>Recent Jobs &amp; Activity</h2>
+        <button class="btn sm" onclick="loadOverview()">Refresh</button>
+      </div>
+      <div id="jobs-list" class="mt-1"></div>
+    </div>
+  </section>
+
+  <!-- PEOPLE -->
+  <section id="tab-people" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <input id="p-search" type="text" class="search-input" placeholder="Search name, street address, town, or household member…" />
+        <select id="p-state"><option value="all">All states</option></select>
+        <select id="p-place"><option value="all">All places</option></select>
+        <button class="btn primary" onclick="loadPeople(0)">Search</button>
+      </div>
+      <div class="flex-between">
+        <div class="pills" id="strength-pills">
+          <button class="pill active" data-strength="strong">Strong</button>
+          <button class="pill" data-strength="moderate">Moderate</button>
+          <button class="pill" data-strength="weak">Weak</button>
+          <button class="pill" data-strength="context">Context</button>
+          <button class="pill" data-strength="all">All</button>
+        </div>
+        <div id="p-count" class="small muted"></div>
+      </div>
+    </div>
+
+    <div class="card mt-2" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="name">Name</th>
+            <th class="sortable" data-sort="place">Place</th>
+            <th class="sortable" data-sort="years">Years</th>
+            <th class="sortable" data-sort="editions">Editions (1951–62)</th>
+            <th class="sortable" data-sort="strength">Strength</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="people-tbody"></tbody>
+      </table>
+    </div>
+    <div class="flex-between mt-1" id="p-pager"></div>
+  </section>
+
+  <!-- SOURCES -->
+  <section id="tab-sources" class="tab">
+    <div class="flex-between">
+      <div>
+        <h2 style="margin:0;">Archive Sources &amp; Scrape Queue</h2>
+        <div class="small muted">Imported sources are searchable now. Click <b>Scrape &amp; Index</b> on any ready source or let Grok Bot run it.</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="triggerExtract()">Rebuild All People Timelines</button>
+        <button class="btn primary" onclick="toggleAddSource()">+ Add Source</button>
+      </div>
+    </div>
+
+    <div id="add-source-card" class="card mt-2" style="display:none;">
+      <h2>Add Custom Source to Catalog</h2>
+      <div class="toolbar">
+        <input id="as-key" type="text" placeholder="Unique key (e.g. loc-tucson-1955)" />
+        <input id="as-title" type="text" class="search-input" placeholder="Title (e.g. Tucson Directory 1955)" />
+        <select id="as-kind">
+          <option value="pdf_url">Direct PDF URL</option>
+          <option value="loc_telephone">Library of Congress Item ID</option>
+          <option value="internet_archive">Internet Archive Item ID</option>
+        </select>
+      </div>
+      <div class="toolbar">
+        <input id="as-url" type="text" class="search-input" placeholder="PDF URL (or leave blank for LoC/IA)" />
+        <input id="as-item-id" type="text" placeholder="LoC / IA Item ID (optional)" />
+        <input id="as-place" type="text" placeholder="Town / City" />
+        <input id="as-state" type="text" placeholder="State (e.g. UT)" style="width:90px;" />
+        <input id="as-years" type="text" placeholder="Years (e.g. 1954)" style="width:120px;" />
+      </div>
+      <div class="flex-between">
+        <label class="small"><input id="as-dir" type="checkbox" /> Parse as residential directory (extract people timelines)</label>
+        <button class="btn primary" onclick="submitAddSource()">Save to Catalog</button>
+      </div>
+    </div>
+
+    <div class="card mt-2" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Location &amp; Years</th>
+            <th>Coverage</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="sources-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ARCHIVE SEARCH -->
+  <section id="tab-search" class="tab">
+    <div class="card">
+      <div class="toolbar">
+        <input id="s-query" type="text" class="search-input" placeholder="Full-text search across all indexed pages (names, streets, towns, employers)…" />
+        <select id="s-source"><option value="">All sources</option></select>
+        <button class="btn primary" onclick="runArchiveSearch()">Search Archive</button>
+      </div>
+      <div class="small muted">Uses SQLite FTS5 full-text search. Click any result to read the full page text or jump to the original PDF page.</div>
+    </div>
+    <div id="search-results" class="mt-2"></div>
+  </section>
+
+  <!-- LEADS & GHL -->
+  <section id="tab-leads" class="tab">
+    <div class="card">
+      <div class="flex-between">
+        <div>
+          <h2 style="margin:0;">GoHighLevel Handoff</h2>
+          <div id="ghl-status-line" class="small muted mt-1"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="testGhl()">Test GHL Connection</button>
+          <button class="btn accent" onclick="pushAllReady()">Push All Ready to GHL</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-2">
+      <div class="toolbar">
+        <div class="pills" id="lead-stage-pills">
+          <button class="pill active" data-stage="all">All</button>
+          <button class="pill" data-stage="Unreviewed">Unreviewed</button>
+          <button class="pill" data-stage="Ready">Ready</button>
+          <button class="pill" data-stage="Sent to GHL">Sent to GHL</button>
+        </div>
+        <input id="l-search" type="text" class="search-input" placeholder="Filter leads…" />
+        <button class="btn" onclick="loadLeads()">Refresh</button>
+      </div>
+      <div id="leads-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="page-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <strong id="modal-title">Page</strong>
+        <div id="modal-sub" class="small muted"></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a id="modal-pdf-link" class="btn sm" target="_blank" rel="noopener">Open Original PDF ↗</a>
+        <button class="btn sm" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const state = {
+  tab: "overview",
+  people: { strength: "strong", sort: "strength", order: "desc", offset: 0, limit: 100, expanded: null },
+  leadStage: "all",
+  stats: null,
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
+  if (tab === "overview") loadOverview();
+  if (tab === "people") loadPeople(state.people.offset);
+  if (tab === "sources") loadSources();
+  if (tab === "leads") loadLeads();
+}
+
+document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+// ---------------- OVERVIEW
+async function loadOverview() {
+  const s = await api("/api/stats");
+  state.stats = s;
+  const ghlPill = document.getElementById("ghl-pill");
+  ghlPill.textContent = s.ghl.configured ? `GHL: Configured` : "GHL: Add .env keys";
+  ghlPill.classList.toggle("ok", s.ghl.configured);
+
+  document.getElementById("kpi-grid").innerHTML = `
+    <div class="card">
+      <div class="kpi-label">Sources Imported</div>
+      <div class="kpi-value">${s.sources_imported} <span class="muted" style="font-size:16px;font-weight:500;">/ ${s.sources_imported + s.sources_catalog}</span></div>
+      <div class="kpi-sub">${s.sources_catalog} more ready in catalog</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Pages Indexed</div>
+      <div class="kpi-value">${s.pages.toLocaleString()}</div>
+      <div class="kpi-sub">${s.listings.toLocaleString()} parsed directory listings</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Strong People Timelines</div>
+      <div class="kpi-value" style="color:var(--strong);">${s.strengths.strong.toLocaleString()}</div>
+      <div class="kpi-sub">${s.people.toLocaleString()} total people linked</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Leads Pipeline</div>
+      <div class="kpi-value">${s.leads.toLocaleString()}</div>
+      <div class="kpi-sub">${s.lead_stages["Sent to GHL"] || 0} sent to GHL · ${s.lead_stages["Ready"] || 0} ready</div>
+    </div>
+  `;
+
+  // Populate filters
+  const stateSel = document.getElementById("p-state");
+  const curState = stateSel.value;
+  stateSel.innerHTML = `<option value="all">All states</option>` +
+    s.by_state.map(r => `<option value="${esc(r.state)}">${esc(r.state)} (${r.people} people)</option>`).join("");
+  stateSel.value = curState || "all";
+
+  const placeSel = document.getElementById("p-place");
+  const curPlace = placeSel.value;
+  placeSel.innerHTML = `<option value="all">All places</option>` +
+    s.places.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  placeSel.value = curPlace || "all";
+
+  document.getElementById("state-coverage").innerHTML = `
+    <table>
+      <thead><tr><th>State</th><th>Sources</th><th>Pages</th><th>People</th><th>Strong</th></tr></thead>
+      <tbody>
+        ${s.by_state.map(r => `
+          <tr>
+            <td><strong>${esc(r.state)}</strong></td>
+            <td>${r.imported_sources} / ${r.sources}</td>
+            <td>${(r.pages || 0).toLocaleString()}</td>
+            <td>${(r.people || 0).toLocaleString()}</td>
+            <td><span class="badge strong">${(r.strong_people || 0).toLocaleString()}</span></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+
+  const tot = Math.max(1, s.people);
+  const pct = n => ((n / tot) * 100).toFixed(1);
+  document.getElementById("strength-breakdown").innerHTML = `
+    <div class="bar">
+      <div style="width:${pct(s.strengths.strong)}%;background:#16a34a" title="Strong"></div>
+      <div style="width:${pct(s.strengths.moderate)}%;background:#eab308" title="Moderate"></div>
+      <div style="width:${pct(s.strengths.weak)}%;background:#f97316" title="Weak"></div>
+      <div style="width:${pct(s.strengths.context)}%;background:#a1a1aa" title="Context"></div>
+    </div>
+    <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+      <span><span class="badge strong">Strong</span> ${s.strengths.strong.toLocaleString()}</span>
+      <span><span class="badge moderate">Moderate</span> ${s.strengths.moderate.toLocaleString()}</span>
+      <span><span class="badge weak">Weak</span> ${s.strengths.weak.toLocaleString()}</span>
+      <span><span class="badge context">Context</span> ${s.strengths.context.toLocaleString()}</span>
+    </div>
+  `;
+
+  const jobs = s.jobs || [];
+  document.getElementById("jobs-list").innerHTML = jobs.length ? `
+    <table>
+      <thead><tr><th>Job</th><th>Target</th><th>Status</th><th>Summary</th><th>Started</th></tr></thead>
+      <tbody>
+        ${jobs.map(j => `
+          <tr>
+            <td class="mono">${esc(j.kind)}</td>
+            <td class="mono">${esc(j.target)}</td>
+            <td><span class="badge ${j.status === "done" ? "imported" : j.status}">${esc(j.status)}</span></td>
+            <td class="small">${esc(j.message)}</td>
+            <td class="small muted">${esc(j.started_at)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  ` : `<div class="small muted">No background jobs run yet. Scrape any catalog source or run a CLI command and activity appears here.</div>`;
+
+  if (jobs.some(j => j.status === "running")) {
+    setTimeout(() => { if (state.tab === "overview" || state.tab === "sources") loadOverview(); }, 3000);
+  }
+}
+
+// ---------------- PEOPLE
+document.querySelectorAll("#strength-pills button").forEach(b => b.addEventListener("click", () => {
+  state.people.strength = b.dataset.strength;
+  document.querySelectorAll("#strength-pills button").forEach(x => x.classList.toggle("active", x === b));
+  loadPeople(0);
+}));
+document.getElementById("p-search").addEventListener("keydown", e => { if (e.key === "Enter") loadPeople(0); });
+document.getElementById("p-state").addEventListener("change", () => loadPeople(0));
+document.getElementById("p-place").addEventListener("change", () => loadPeople(0));
+document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+  const col = th.dataset.sort;
+  if (state.people.sort === col) state.people.order = state.people.order === "desc" ? "asc" : "desc";
+  else { state.people.sort = col; state.people.order = col === "name" || col === "place" ? "asc" : "desc"; }
+  loadPeople(0);
+}));
+
+async function loadPeople(offset = 0) {
+  state.people.offset = offset;
+  const params = new URLSearchParams({
+    q: document.getElementById("p-search").value.trim(),
+    strength: state.people.strength,
+    state: document.getElementById("p-state").value,
+    place: document.getElementById("p-place").value,
+    sort: state.people.sort,
+    order: state.people.order,
+    limit: String(state.people.limit),
+    offset: String(offset),
+  });
+  const res = await api(`/api/people?${params}`);
+  document.getElementById("p-count").textContent = `Showing ${res.items.length} of ${res.total.toLocaleString()} people`;
+  const tbody = document.getElementById("people-tbody");
+  if (!res.items.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">No matching people timelines.</td></tr>`;
+  } else {
+    tbody.innerHTML = res.items.map(p => `
+      <tr class="data-row" data-key="${esc(p.person_key)}" onclick="togglePerson('${esc(p.person_key)}')">
+        <td>
+          <strong>${esc(p.name)}</strong>
+          <div class="small muted">${esc((p.addresses || []).slice(0, 2).join(" · "))}</div>
+        </td>
+        <td>${esc((p.places || []).join(", "))}, ${esc(p.state)}</td>
+        <td class="mono">${esc(p.first_date.slice(0,4))}–${esc(p.last_date.slice(0,4))}</td>
+        <td>${p.editions} <span class="muted small">(${p.covered_editions} in 1951–62)</span></td>
+        <td><span class="badge ${esc(p.strength)}">${esc(p.strength)}</span></td>
+        <td>${p.lead_stage ? `<span class="badge imported">${esc(p.lead_stage)}</span>` : `<span class="small muted">—</span>`}</td>
+      </tr>
+      <tr class="detail-row" id="detail-${esc(p.person_key)}" style="display:none;"><td colspan="6"></td></tr>
+    `).join("");
+  }
+
+  const pager = document.getElementById("p-pager");
+  const prevDisabled = offset <= 0 ? "disabled" : "";
+  const nextDisabled = offset + state.people.limit >= res.total ? "disabled" : "";
+  pager.innerHTML = `
+    <div class="small muted">Page ${Math.floor(offset / state.people.limit) + 1} of ${Math.max(1, Math.ceil(res.total / state.people.limit))}</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn sm" ${prevDisabled} onclick="loadPeople(${Math.max(0, offset - state.people.limit)})">← Previous</button>
+      <button class="btn sm" ${nextDisabled} onclick="loadPeople(${offset + state.people.limit})">Next →</button>
+    </div>
+  `;
+}
+
+async function togglePerson(pkey) {
+  const row = document.getElementById("detail-" + pkey);
+  if (!row) return;
+  const open = row.style.display !== "none";
+  document.querySelectorAll("tr.detail-row").forEach(r => r.style.display = "none");
+  if (open) return;
+  row.style.display = "table-row";
+  row.firstElementChild.innerHTML = `<div class="small muted">Loading timeline…</div>`;
+  const p = await api(`/api/person/${encodeURIComponent(pkey)}`);
+  const srcHtml = (p.sources || []).map(s =>
+    `<a href="${esc(s.url)}" target="_blank" rel="noopener" class="badge catalog" style="margin-right:6px;">${esc(s.title)} · ${s.count} listing${s.count === 1 ? "" : "s"} ↗</a>`
+  ).join("");
+  row.firstElementChild.innerHTML = `
+    <div class="flex-between">
+      <div>
+        <strong>${esc(p.name)}</strong> · <span class="small muted">${esc(p.basis)}</span>
+        <div class="mt-1">${srcHtml}</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn sm primary" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', false)">
+          ${p.lead_id ? "View Lead" : "Create Lead"}
+        </button>
+        <button class="btn sm accent" onclick="event.stopPropagation(); createLeadFromPerson('${esc(pkey)}', true)">
+          Create &amp; Push to GHL
+        </button>
+      </div>
+    </div>
+    <div class="timeline-list">
+      ${(p.listings || []).map(l => `
+        <div class="timeline-item">
+          <div class="flex-between">
+            <div>
+              <strong>${esc(l.edition)}</strong>
+              <span class="small muted"> · ${esc(l.place)}, ${esc(l.state)}</span>
+              ${l.edition_date >= "1951-01" && l.edition_date <= "1962-11" ? `<span class="badge strong" style="margin-left:6px;">Covered</span>` : ""}
+            </div>
+            <div class="small">
+              <button class="btn sm" onclick="event.stopPropagation(); openPage('${esc(l.document_key)}')">View Page Text</button>
+              ${l.page_url ? `<a class="btn sm" href="${esc(l.page_url)}" target="_blank" rel="noopener">PDF p.${l.page} ↗</a>` : ""}
+            </div>
+          </div>
+          <div class="mono mt-1">${esc(l.line)}</div>
+          ${l.household ? `<div class="small muted mt-1">Household: ${esc(l.household)}</div>` : ""}
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+async function createLeadFromPerson(pkey, pushGhl) {
+  try {
+    const res = await api("/api/leads/from-person", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ person_key: pkey, stage: "Ready", push_ghl: pushGhl }),
+    });
+    toast(pushGhl ? `Pushed ${res.lead.contact} to GHL!` : `Lead ready: ${res.lead.contact}`);
+    loadPeople(state.people.offset);
+  } catch (err) {
+    toast("Error: " + err.message);
+  }
+}
+
+// ---------------- SOURCES
+async function loadSources() {
+  const { sources } = await api("/api/sources");
+  const sSel = document.getElementById("s-source");
+  sSel.innerHTML = `<option value="">All sources</option>` +
+    sources.filter(s => s.status === "imported").map(s => `<option value="${esc(s.key)}">${esc(s.title)} (${s.page_count}p)</option>`).join("");
+
+  document.getElementById("sources-tbody").innerHTML = sources.map(s => `
+    <tr>
+      <td>
+        <strong>${esc(s.title)}</strong>
+        <div class="small muted">${esc(s.description || s.access)}</div>
+        <div class="mono small muted">${esc(s.key)} ${s.url ? `· <a href="${esc(s.url)}" target="_blank" rel="noopener">Original ↗</a>` : ""}</div>
+      </td>
+      <td>${esc(s.place || "—")}${s.state ? `, ${esc(s.state)}` : ""}<div class="small muted">${esc(s.years)}</div></td>
+      <td>
+        <div>${s.page_count.toLocaleString()} pages</div>
+        <div class="small muted">${s.listing_count ? s.listing_count.toLocaleString() + " listings" : (s.is_directory ? "Directory" : "Searchable text")}</div>
+      </td>
+      <td><span class="badge ${s.status === "imported" ? "imported" : "catalog"}">${s.status === "imported" ? "Imported" : "Ready"}</span></td>
+      <td>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn sm ${s.status === "imported" ? "" : "primary"}" onclick="triggerScrape('${esc(s.key)}')">
+            ${s.status === "imported" ? "Re-scrape" : "Scrape & Index"}
+          </button>
+          ${s.status === "imported" && s.is_directory ? `<button class="btn sm" onclick="triggerExtract('${esc(s.key)}')">Extract</button>` : ""}
+        </div>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function toggleAddSource() {
+  const el = document.getElementById("add-source-card");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+async function submitAddSource() {
+  try {
+    await api("/api/sources/add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        key: document.getElementById("as-key").value,
+        title: document.getElementById("as-title").value,
+        kind: document.getElementById("as-kind").value,
+        url: document.getElementById("as-url").value,
+        item_id: document.getElementById("as-item-id").value,
+        place: document.getElementById("as-place").value,
+        state: document.getElementById("as-state").value,
+        years: document.getElementById("as-years").value,
+        is_directory: document.getElementById("as-dir").checked,
+      }),
+    });
+    toast("Added source to catalog");
+    toggleAddSource();
+    loadSources();
+  } catch (err) { toast("Error: " + err.message); }
+}
+
+async function triggerScrape(key) {
+  try {
+    await api("/api/scrape", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_key: key, extract: true }),
+    });
+    toast(`Started scraping ${key} in background — check Overview → Recent Jobs`);
+  } catch (err) { toast("Error: " + err.message); }
+}
+
+async function triggerExtract(key = "") {
+  try {
+    await api("/api/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_key: key }),
+    });
+    toast("Started extracting people timelines in background");
+  } catch (err) { toast("Error: " + err.message); }
+}
+
+// ---------------- ARCHIVE SEARCH
+document.getElementById("s-query").addEventListener("keydown", e => { if (e.key === "Enter") runArchiveSearch(); });
+async function runArchiveSearch() {
+  const q = document.getElementById("s-query").value.trim();
+  const src = document.getElementById("s-source").value;
+  if (!q) return;
+  const { results } = await api(`/api/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}&limit=30`);
+  const box = document.getElementById("search-results");
+  if (!results.length) {
+    box.innerHTML = `<div class="card muted">No matches for "${esc(q)}".</div>`;
+    return;
+  }
+  box.innerHTML = results.map(r => {
+    const snippet = esc(r.snippet).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
+    return `
+      <div class="card mt-1">
+        <div class="flex-between">
+          <div>
+            <strong>${esc(r.source_title)}</strong> · <span class="mono small">Page ${r.page}</span>
+            <span class="small muted"> · ${esc(r.place || "")} ${esc(r.state || "")} (${esc(r.years || "")})</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn sm" onclick="openPage('${esc(r.key)}')">Read Full Page</button>
+            ${r.url ? `<a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Original PDF ↗</a>` : ""}
+          </div>
+        </div>
+        <div class="mono mt-1" style="color:#333;">${snippet}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function openPage(docKey) {
+  const doc = await api(`/api/page/${encodeURIComponent(docKey)}`);
+  document.getElementById("modal-title").textContent = `${doc.source_title} — Page ${doc.page}`;
+  document.getElementById("modal-sub").textContent = `${doc.coverage || ""} · ${doc.key}`;
+  const link = document.getElementById("modal-pdf-link");
+  if (doc.url) { link.href = doc.url; link.style.display = "inline-flex"; }
+  else { link.style.display = "none"; }
+  document.getElementById("modal-body").textContent = doc.text;
+  document.getElementById("page-modal").classList.add("open");
+}
+function closeModal() { document.getElementById("page-modal").classList.remove("open"); }
+
+// ---------------- LEADS & GHL
+document.querySelectorAll("#lead-stage-pills button").forEach(b => b.addEventListener("click", () => {
+  state.leadStage = b.dataset.stage;
+  document.querySelectorAll("#lead-stage-pills button").forEach(x => x.classList.toggle("active", x === b));
+  loadLeads();
+}));
+document.getElementById("l-search").addEventListener("keydown", e => { if (e.key === "Enter") loadLeads(); });
+
+async function loadLeads() {
+  const q = document.getElementById("l-search").value.trim();
+  const res = await api(`/api/leads?stage=${encodeURIComponent(state.leadStage)}&q=${encodeURIComponent(q)}`);
+  document.getElementById("ghl-status-line").textContent = res.ghl.configured
+    ? `Connected to Location ${res.ghl.location_id} (tag: ${res.ghl.tag})`
+    : "Not configured yet — copy .env.example to .env and add GHL_API_KEY + GHL_LOCATION_ID.";
+
+  const box = document.getElementById("leads-list");
+  if (!res.leads.length) {
+    box.innerHTML = `<div class="muted small" style="padding:20px 0;">No leads yet. Open <b>People Timelines</b> and click <b>Create Lead</b>, or let Grok Bot create them via CLI.</div>`;
+    return;
+  }
+  box.innerHTML = res.leads.map(l => `
+    <div class="timeline-item mt-1">
+      <div class="flex-between">
+        <div>
+          <strong>${esc(l.contact)}</strong>
+          <span class="badge ${l.stage === "Sent to GHL" ? "imported" : "catalog"}" style="margin-left:6px;">${esc(l.stage)}</span>
+          <div class="small muted">${esc(l.place_period)} · ${esc(l.strength_basis)}</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select onchange="updateLeadStage('${esc(l.id)}', this.value)" style="padding:4px 8px;font-size:12px;">
+            ${["Unreviewed","Ready","Sent to GHL","Archived"].map(st => `<option ${l.stage === st ? "selected" : ""}>${st}</option>`).join("")}
+          </select>
+          <button class="btn sm accent" onclick="pushLead('${esc(l.id)}')">${l.ghl_contact_id ? "Re-sync GHL" : "Push to GHL"}</button>
+        </div>
+      </div>
+      ${l.ghl_error ? `<div class="small" style="color:var(--danger);margin-top:6px;">GHL error: ${esc(l.ghl_error)}</div>` : ""}
+      ${l.ghl_contact_id ? `<div class="small muted mt-1">GHL Contact ID: <span class="mono">${esc(l.ghl_contact_id)}</span> · Pushed ${esc(l.ghl_pushed_at || "")}</div>` : ""}
+      <div class="mt-1 small">
+        <strong>Evidence (${(l.evidence || []).length}):</strong>
+        ${(l.evidence || []).slice(0, 4).map(ev => `
+          <div class="mono" style="margin-top:4px;padding-left:10px;border-left:2px solid var(--border);">
+            ${esc(ev.excerpt)}
+            <span class="muted"> — ${esc(ev.source_title)} ${ev.page ? `p.${ev.page}` : ""} ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener">↗</a>` : ""}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+async function updateLeadStage(id, stage) {
+  await api(`/api/leads/${encodeURIComponent(id)}/update`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stage }),
+  });
+  toast(`Lead moved to ${stage}`);
+}
+
+async function testGhl() {
+  try {
+    const res = await api("/api/ghl/test", { method: "POST" });
+    toast(res.ok ? `GHL connected: ${res.location_name}` : `GHL error: ${res.error}`);
+  } catch (err) { toast("Error: " + err.message); }
+}
+
+async function pushLead(id) {
+  try {
+    const res = await api("/api/ghl/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lead_id: id }),
+    });
+    toast(`Pushed to GHL (contact ${res.contact_id})`);
+    loadLeads();
+  } catch (err) { toast("GHL error: " + err.message); }
+}
+
+async function pushAllReady() {
+  try {
+    const res = await api("/api/ghl/push-ready", { method: "POST" });
+    toast(`Pushed ${res.sent} of ${res.attempted} ready leads` + (res.failed.length ? ` (${res.failed.length} failed)` : ""));
+    loadLeads();
+  } catch (err) { toast("GHL error: " + err.message); }
+}
+
+// Initial boot
+loadOverview();
+loadSources();
+</script>
+</body>
+</html>

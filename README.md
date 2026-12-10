@@ -1,0 +1,79 @@
+# Downwinders Research Toolkit
+
+Self-contained local toolkit for researching historical RECA downwinder records, building cited residence timelines, browsing progress in a local web dashboard, and pushing leads into GoHighLevel.
+
+Built for **Grok Bot** (or any terminal agent) + a lightweight **browser dashboard** sharing a single pre-loaded SQLite database (`data/downwinders.db`) — no cloud database, no hosting bills, no logins required.
+
+## What's already loaded in `data/downwinders.db`
+
+- **10 historical sources imported** (9 more ready to scrape in `sources.json`)
+- **998 indexed pages** across Arizona and Utah (Flagstaff, Ash Fork, Winkelman, Heber City, St. George / Dixie Junior College 1954–1955, BYU Provo, NAU)
+- **14,366 residential directory listings** linked into **4,357 people timelines** (**1,454 strong** multi-year timelines in 1951–1962)
+
+## Quick Start (2 commands)
+
+Requires [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (Python 3.11+ managed automatically).
+
+```bash
+git clone <this-repo-url>
+cd downwinders-toolkit
+uv run downwinders serve
+```
+
+Open **http://127.0.0.1:8787** in your browser.
+*(Inside a remote VM or Grok Bot sandbox, bind all interfaces with `uv run downwinders serve --host 0.0.0.0 --port 8787`.)*
+
+## Connect GoHighLevel (optional, 2 minutes)
+
+1. Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+2. In GoHighLevel, open **Settings → Private Integrations → Create** and grant `contacts.write` and `locations.readonly`.
+3. Paste your Private Integration token (`GHL_API_KEY`) and sub-account Location ID (`GHL_LOCATION_ID`) into `.env`.
+4. Verify:
+   ```bash
+   uv run downwinders ghl test
+   ```
+
+## CLI Reference (for Grok Bot or terminal)
+
+Add `--json` to any command for structured JSON output.
+
+```bash
+# Progress & corpus stats
+uv run downwinders stats
+uv run downwinders sources list
+
+# Scrape one of the 7 ready Arizona LoC directories & extract people timelines
+uv run downwinders scrape loc-flagstaff-1954-1960 --extract
+uv run downwinders scrape loc-williams-1943-1956 --extract
+
+# Ingest any local PDF, TXT, MD, HTML, or JSON file (e.g. downloaded via browser)
+uv run downwinders ingest ./my-directory.pdf \
+  --key ut-cedar-city-1955 \
+  --title "Cedar City Directory 1955" \
+  --place "Cedar City" --state UT --years 1955 \
+  --url "https://example.org/cedar-1955.pdf" \
+  --directory --extract
+
+# Search full text across all indexed pages (SQLite FTS5)
+uv run downwinders search "St. George" --limit 20
+uv run downwinders page utah-tech-dixie-1954:20
+
+# Browse or search grouped residence timelines
+uv run downwinders people --strength strong --limit 25
+uv run downwinders people --query "Leroux" --strength all
+uv run downwinders person AZ:nackard:fred
+
+# Create leads with attached citations & push to GoHighLevel
+uv run downwinders leads from-person AZ:nackard:fred --stage Ready
+uv run downwinders leads from-person AZ:nackard:fred --push
+uv run downwinders ghl push-ready
+```
+
+## Using with Grok Bot
+
+Point Grok Bot at [`SKILL.md`](SKILL.md) in this repo. It contains the exact commands, workflow, and data conventions so Grok Bot can scrape new sources, link people, and push cited leads into GoHighLevel while you monitor progress in the browser UI.
+
+See [`SOURCES.md`](SOURCES.md) for the full list of ready-to-scrape directories and next-step archive targets across AZ, UT, ID, NM, and NV.
