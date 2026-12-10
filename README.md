@@ -66,16 +66,16 @@ uv run downwinders people --strength strong --limit 25
 uv run downwinders people --query "Leroux" --strength all
 uv run downwinders person AZ:nackard:fred
 
-# Scrape & cross-match obituaries (flags RECA cancers, survivors, and 1950s archive matches)
+# Scrape & cross-match obituaries (auto-attaches cancer clues, deaths & survivors to People)
 uv run downwinders obits sources
 uv run downwinders obits scrape spilsbury-stgeorge-sitemap --max 25
-uv run downwinders obits list --cancer
-uv run downwinders obits list --matched
+uv run downwinders people --clue cancer
+uv run downwinders people --clue matched
 uv run downwinders obits match-targets --strength strong --limit 25
 
-# Create leads with attached citations & push to GoHighLevel
+# Create leads with all attached citations (directory + obituary + cancer) & push to GHL
 uv run downwinders leads from-person AZ:nackard:fred --stage Ready
-uv run downwinders leads from-obituary <obit_id> --push
+uv run downwinders leads from-person OBIT:844e5aae4387c612 --push
 uv run downwinders ghl push-ready
 ```
 

@@ -230,11 +230,10 @@
         <div class="mt-2">
           <h3>Grok Bot Quick Commands</h3>
           <div class="code-box">uv run downwinders stats
-uv run downwinders people --strength strong --limit 25 --json
-uv run downwinders obits scrape stgeorge-news-obits --max 25
-uv run downwinders obits list --cancer --json
-uv run downwinders obits match-targets --strength strong --limit 20
-uv run downwinders leads from-obituary &lt;obit_id&gt; --push</div>
+uv run downwinders people --clue cancer --json
+uv run downwinders people --clue strong --limit 25 --json
+uv run downwinders obits scrape spilsbury-stgeorge-sitemap --max 25
+uv run downwinders leads from-person AZ:nackard:fred --push</div>
         </div>
       </div>
     </div>
@@ -828,10 +827,10 @@ async function rematchObits() {
 
 // ---------------- SOURCES
 async function loadSources() {
-  const [{ sources }, obData] = await Promise.all([api("/api/sources"), api("/api/obits?limit=1")]);
+  const { sources, obit_sources } = await api("/api/sources");
   const presets = document.getElementById("ob-presets");
   if (presets) {
-    presets.innerHTML = (obData.sources || []).map(s =>
+    presets.innerHTML = (obit_sources || []).map(s =>
       `<button class="btn sm" onclick="scrapeObitPreset('${esc(s.key)}')">Scrape ${esc(s.name)}</button>`
     ).join("");
   }
